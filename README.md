@@ -1,64 +1,108 @@
 <div align="center">
 
-<h2><b>BitMellis</b></h2>
-<h4>A tabbed web browser, a BitTorrent client and a media player in one free Android app.</h4>
+<img src="docs/screenshots/icon.svg" alt="BitMellis hexagon circuit icon" width="120">
+
+# BitMellis
+
+**A dark, honey-coloured Android app that puts a tabbed browser, a BitTorrent client and a media player in one place.**
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE.md)
+[![Latest release](https://img.shields.io/github/v/release/Mitroshenkov87/bitmellis)](https://github.com/Mitroshenkov87/bitmellis/releases/latest)
+
+[Website](https://mitroshenkov87.github.io/bitmellis/) · [Download](https://github.com/Mitroshenkov87/bitmellis/releases/latest) · [Source](https://github.com/Mitroshenkov87/bitmellis)
 
 </div>
 
 BitMellis is a fork of [LibreTorrent](https://gitlab.com/proninyaroslav/libretorrent)
-by Yaroslav Pronin. The name: "Bit" for BitTorrent, *mellis* is Latin for "of honey" —
-peers are bees making honey together. It keeps LibreTorrent's full torrent engine and adds a real
-browser (GeckoView), an in-app video player (libVLC) that can play files while they
-are still downloading, and a Library of your downloaded media.
+by Yaroslav Pronin. Its name combines **Bit**, for BitTorrent, with **mellis**, Latin
+for “of honey”. It retains LibreTorrent's full torrent engine and adds a GeckoView
+browser, an in-app libVLC player and a Library for downloaded media.
 
-## Features
+## Key features
 
-- **Browser** — tabbed browser built on Mozilla GeckoView, with persistent
-  cookies/logins, back/forward/reload, and a built-in **uBlock Origin** content blocker.
-  Optional built-in **Tor** for the site browser only (Settings > Site browser; obfs4 /
-  Snowflake / custom bridges). Torrents never go through Tor.
-- **Torrent hand-off** — `.torrent` downloads and `magnet:` links opened in the
-  browser go straight to the app's own "Add torrent" screen; nothing is handed to
-  other apps.
-- **Torrent engine** — everything from LibreTorrent / libtorrent: Start/Stop (each
-  torrent is either downloading or stopped; Stop keeps resume data),
-  seeding, sequential download, file selection, DHT, PeX, LSD, UPnP/NAT-PMP, µTP,
-  encryption, proxy, IP filtering, scheduling, RSS/Atom auto-download, torrent creation.
-- **Play while downloading** — "Play in app" on a file in the torrent details
-  streams it through the built-in stream server into the libVLC player
-  (sequential download is enabled automatically).
-- **Player** — full-screen immersive player that minimises to a mini-player strip,
-  10-second seek, rotate button.
-- **Library** — downloaded media in one place, one tap to play, seeding on/off per torrent.
-- **Adaptive UI** — Material 3, a very dark theme with honey accents by default, bottom bar on phones and a
-  navigation rail on tablets, free rotation.
+- **Site browser** — Mozilla GeckoView with tabs and built-in **uBlock Origin**.
+  `.torrent` files and `magnet:` links go straight to the add-torrent screen.
+- **Site profiles** — add, edit and delete custom sites. BitMellis fetches each site's
+  title, icon and theme colour automatically and reskins the Site tab with its accent.
+  Includes legal presets, home-screen shortcuts and JSON pack import/export.
+- **Built-in Tor for the site browser only** — enable it under **Settings > Site browser >
+  Tor**, with obfs4, Snowflake or custom bridges, a new-identity control and a toolbar
+  onion indicator. **Torrents never go through Tor.**
+- **Full LibreTorrent / libtorrent engine** — BitTorrent v2 and hybrid magnets, seeding,
+  sequential download, file selection, DHT, PeX, LSD, UPnP/NAT-PMP, µTP, encryption,
+  proxy support, IP filtering, scheduling, RSS/Atom auto-download and torrent creation.
+- **Explicit transfer controls** — every torrent is either **Downloading** or **Stopped**.
+  Start or stop torrents individually, or use the global **Start all / Stop all** button.
+  Torrents do not auto-start by default; an optional start-after-add setting is available.
+- **Play while downloading** — stream media through the built-in libVLC player, then keep
+  watching from the mini-player or use fullscreen controls with 10-second seeking.
+- **Media Library** — downloaded media in one place, one tap to play and a per-torrent
+  seeding switch.
+- **Phones and tablets** — an adaptive **Site / Downloads / Library** shell with bottom
+  navigation on phones and a navigation rail on tablets, free rotation and compact
+  landscape navigation.
+- **Very dark honey look** — choose the **Dark honey** or **Black (AMOLED)** theme.
 
 ## Screenshots
 
 Screenshots are produced automatically by the [emulator test workflow](.github/workflows/emulator-test.yml)
-on a phone (Pixel 7) and a tablet (Pixel Tablet) profile and stored in
-[`docs/screenshots/`](docs/screenshots/).
+on phone and tablet profiles.
 
 <!-- screenshots:start -->
-_Not generated yet._
+<table>
+  <tr>
+    <td><img src="docs/screenshots/phone-browser.png" alt="Phone Site tab with the tabbed browser, address pill and bottom navigation" width="220"></td>
+    <td><img src="docs/screenshots/phone-downloads.png" alt="Phone Downloads list showing progress, speed, peers and torrent controls" width="220"></td>
+    <td><img src="docs/screenshots/phone-sites.png" alt="Phone Sites screen with custom-site controls and legal presets" width="220"></td>
+    <td><img src="docs/screenshots/phone-tor.png" alt="Phone browser connected through Tor with a cyan onion indicator" width="220"></td>
+    <td><img src="docs/screenshots/phone-player.png" alt="Phone fullscreen media player with seeking and playback controls" width="220"></td>
+    <td><img src="docs/screenshots/phone-library.png" alt="Phone Library with downloaded media and per-torrent seeding control" width="220"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/tablet-downloads.png" alt="Tablet Downloads screen with left navigation rail and two-pane torrent view" width="420"></td>
+    <td><img src="docs/screenshots/tablet-settings-tor.png" alt="Tablet two-pane Settings screen showing Site browser Tor controls" width="420"></td>
+  </tr>
+</table>
 <!-- screenshots:end -->
 
-## Download
+## Install
 
-Signed APKs are attached to each [GitHub Release](../../releases):
+Download a signed APK from [GitHub Releases](https://github.com/Mitroshenkov87/bitmellis/releases).
+The latest release is [v1.0.0](https://github.com/Mitroshenkov87/bitmellis/releases/tag/v1.0.0).
 
-| File | Devices |
+| APK | Devices |
 | --- | --- |
 | `BitMellis-<version>-arm64-v8a.apk` | Almost all modern phones and tablets |
 | `BitMellis-<version>-x86_64.apk` | x86_64 emulators and Chromebooks |
 
-Requirements: Android 15 (API 35) or newer. Each APK is about 140–150 MB, mostly
-GeckoView and libVLC native code.
+**Requirements:** Android 15 (API 35) or newer. Android will ask you to allow installs
+from unknown sources for the browser or file manager used to open the APK.
+
+### Verify the download
+
+Download `SHA256SUMS.txt` from the same release, place it beside the APKs and run:
+
+```sh
+sha256sum -c SHA256SUMS.txt
+```
+
+The release signing certificate has this SHA-256 fingerprint:
+
+```text
+DF:02:34:A7:72:E6:ED:68:0C:C0:05:A7:93:50:CF:18:E8:40:0A:FC:BB:F8:74:75:DC:3F:4D:DD:2F:D7:F8:BB
+```
+
+Check an APK's signing certificate with:
+
+```sh
+apksigner verify --print-certs <apk>
+```
 
 Development builds of every commit are available as artifacts of the
-[Build workflow](../../actions/workflows/build.yml).
+[Build workflow](https://github.com/Mitroshenkov87/bitmellis/actions/workflows/build.yml).
 
 ## Build from source
 
@@ -85,8 +129,8 @@ Every build contains exactly one ABI, chosen with the `stAbi` Gradle property
 
 ### Signing
 
-Release builds are signed with your own key when these environment variables are set,
-otherwise with the Android debug key:
+Local release builds are signed with your own key when these environment variables are
+set, otherwise with the Android debug key:
 
 | Variable | Meaning |
 | --- | --- |
@@ -108,27 +152,38 @@ GitHub Actions workflows in [`.github/workflows/`](.github/workflows/):
   launch, open a web page, add the public-domain *Big Buck Bunny* torrent, wait for
   data, play while downloading, rotate, stop/start. Each step is reported as PASS/FAIL in
   the job summary; screenshots and logcat are uploaded as artifacts.
-- **release.yml** — on a `v*` tag: builds both ABIs and publishes a GitHub Release
-  with `BitMellis-<tag>-<abi>.apk`.
+- **release.yml** — on a `v*` tag: builds both ABIs and publishes a GitHub Release with
+  `BitMellis-<tag>-<abi>.apk`, `SHA256SUMS.txt` and release notes extracted from the
+  matching version section in [`CHANGELOG.md`](CHANGELOG.md). If no release keystore is
+  configured, the workflow fails instead of publishing a debug-signed APK.
 
 To sign CI builds, add these repository secrets: `BITMELLIS_KEYSTORE_BASE64`
-(`base64 -w0 release.jks`), `BITMELLIS_KEYSTORE_PASSWORD`, `BITMELLIS_KEY_ALIAS`,
-`BITMELLIS_KEY_PASSWORD`. Without them CI produces debug-signed APKs.
+(`base64 -w0 release.jks`), `BITMELLIS_KEYSTORE_PASSWORD`, `BITMELLIS_KEY_ALIAS` and
+`BITMELLIS_KEY_PASSWORD`. Development build artifacts can still use the debug key;
+tagged releases require the release signing configuration.
 
-## Credits
+## Known limitations
+
+- `arm64-v8a` APKs are built in CI but not run there; emulator tests use `x86_64`.
+- Tor bridge transports are included but not exercised in CI.
+- Once enabled, Tor runs until it is switched off or the app process is killed.
+
+## Credits and third-party licences
 
 - **[LibreTorrent](https://gitlab.com/proninyaroslav/libretorrent)** by
   [Yaroslav Pronin](https://gitlab.com/proninyaroslav) and contributors — the torrent
-  client this app is built on. If you like the torrent part, please consider
-  [supporting the original project](https://gitlab.com/proninyaroslav/libretorrent#-donations).
-- [libtorrent4j](https://github.com/aldenml/libtorrent4j) and
-  [libtorrent](https://github.com/arvidn/libtorrent) — BitTorrent engine.
-- [GeckoView](https://mozilla.github.io/geckoview/) by Mozilla — browser engine.
-- [libVLC](https://www.videolan.org/vlc/libvlc.html) by VideoLAN — media playback.
-- [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill — content blocker.
-- [tor-android](https://github.com/guardianproject/tor-android) (Guardian Project, Tor Project;
-  BSD-3-Clause) and [IPtProxy](https://github.com/tladesignz/IPtProxy) (MIT; lyrebird GPL-3.0,
-  Snowflake BSD-3-Clause) — optional Tor for the site browser only. Torrents never use Tor.
+  client this app is built on, licensed under **GPL-3.0-or-later**. If you like the
+  torrent part, please consider [supporting the original project](https://gitlab.com/proninyaroslav/libretorrent#-donations).
+- [libtorrent4j](https://github.com/aldenml/libtorrent4j) (**MIT**) and
+  [libtorrent](https://github.com/arvidn/libtorrent) (**BSD-3-Clause**) — BitTorrent engine.
+- [GeckoView](https://mozilla.github.io/geckoview/) by Mozilla (**MPL-2.0**) — browser engine.
+- [libVLC](https://www.videolan.org/vlc/libvlc.html) by VideoLAN (**LGPL-2.1-or-later**) —
+  media playback.
+- [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill (**GPL-3.0**) —
+  content blocker.
+- [tor-android](https://github.com/guardianproject/tor-android) (**BSD-3-Clause**) and
+  [IPtProxy](https://github.com/tladesignz/IPtProxy) (**MIT**; lyrebird **GPL-3.0**,
+  Snowflake **BSD-3-Clause**) — optional Tor for the site browser only. Torrents never use Tor.
 - Test video: *Big Buck Bunny* © Blender Foundation, CC-BY-3.0.
 
 The full list of third-party components and their licences is in [NOTICE](NOTICE).

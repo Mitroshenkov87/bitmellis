@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BitMellis is a free Android app combining a tabbed GeckoView browser, a LibreTorrent BitTorrent client, optional Tor browsing and a libVLC media player.">
+  <meta name="theme-color" content="#0D0B08">
+  <meta name="color-scheme" content="dark">
+  <title>BitMellis — Browse, download and play</title>
+  <link rel="icon" href="screenshots/icon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://mitroshenkov87.github.io/bitmellis/">
+  <link rel="stylesheet" href="style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BitMellis">
+  <meta property="og:title" content="BitMellis — Browse, download and play">
+  <meta property="og:description" content="A dark, honey-coloured Android app with a tabbed browser, a BitTorrent client and a media player in one place.">
+  <meta property="og:url" content="https://mitroshenkov87.github.io/bitmellis/">
+  <meta property="og:image" content="https://mitroshenkov87.github.io/bitmellis/screenshots/icon.svg">
+  <meta property="og:image:alt" content="BitMellis hexagon circuit icon">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="BitMellis home">
+        <img src="screenshots/icon.svg" alt="" width="38" height="38">
+        <span>BitMellis</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#screenshots">Screenshots</a>
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#open-source">Open source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="container hero-inner">
+        <img class="hero-icon" src="screenshots/icon.svg" alt="BitMellis hexagon circuit icon in honey, cyan and magenta" width="132" height="132">
+        <p class="eyebrow">Free and open source · Android 15+</p>
+        <h1 id="hero-title">BitMellis</h1>
+        <p class="tagline">A dark, honey-coloured Android app that puts a tabbed browser, a BitTorrent client and a media player in one place.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="https://github.com/Mitroshenkov87/bitmellis/releases/latest">Download v1.0.0</a>
+          <a class="button button-secondary" href="https://github.com/Mitroshenkov87/bitmellis">Source on GitHub</a>
+        </div>
+        <p class="hero-note">Signed APKs for arm64-v8a and x86_64 · GPL-3.0-or-later</p>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots" aria-labelledby="screenshots-title">
+      <div class="container">
+        <p class="eyebrow">One adaptive app</p>
+        <h2 id="screenshots-title">Made for phones and tablets</h2>
+        <p class="section-intro">Browse sites, control downloads and play your media in a very dark interface with honey accents.</p>
+
+        <div class="phone-gallery" tabindex="0" role="region" aria-label="Phone screenshots; scroll horizontally to see all six">
+          <figure>
+            <img src="screenshots/phone-browser.png" alt="Phone Site tab with a tabbed browser, address pill and bottom navigation" loading="lazy" width="220">
+            <figcaption>Tabbed site browser</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/phone-downloads.png" alt="Phone Downloads list showing progress, speed, peers and torrent controls" loading="lazy" width="220">
+            <figcaption>Clear torrent controls</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/phone-sites.png" alt="Phone Sites screen with custom-site controls and legal presets" loading="lazy" width="220">
+            <figcaption>Custom site profiles</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/phone-tor.png" alt="Phone browser connected through Tor with a cyan onion indicator" loading="lazy" width="220">
+            <figcaption>Optional Tor browsing</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/phone-player.png" alt="Phone fullscreen media player with seeking and playback controls" loading="lazy" width="220">
+            <figcaption>Built-in media player</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/phone-library.png" alt="Phone Library with downloaded media and per-torrent seeding control" loading="lazy" width="220">
+            <figcaption>Your media Library</figcaption>
+          </figure>
+        </div>
+
+        <div class="tablet-gallery">
+          <figure>
+            <img src="screenshots/tablet-downloads.png" alt="Tablet Downloads screen with a left navigation rail and two-pane torrent view" loading="lazy" width="840">
+            <figcaption>Two-pane Downloads with a navigation rail</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/tablet-settings-tor.png" alt="Tablet two-pane Settings screen showing Site browser Tor controls" loading="lazy" width="840">
+            <figcaption>Site browser and Tor settings</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features" aria-labelledby="features-title">
+      <div class="container">
+        <p class="eyebrow">Everything in one place</p>
+        <h2 id="features-title">Key features</h2>
+        <div class="features-grid">
+          <article class="feature-card">
+            <h3>Site browser</h3>
+            <p>Mozilla GeckoView with tabs and built-in uBlock Origin. Torrent files and magnet links open directly in the add-torrent screen.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Site profiles</h3>
+            <p>Add, edit and delete custom sites with automatic title, icon and theme-colour discovery. Includes legal presets, home-screen shortcuts and JSON pack import/export.</p>
+          </article>
+          <article class="feature-card feature-cyan">
+            <h3>Tor for browsing only</h3>
+            <p>Optional Tor with obfs4, Snowflake or custom bridges, new identity and an onion indicator. Torrents never go through Tor.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Full torrent engine</h3>
+            <p>The LibreTorrent / libtorrent engine with BitTorrent v2 and hybrid magnets, file selection, scheduling, RSS/Atom and more.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Explicit transfer control</h3>
+            <p>Torrents are only Downloading or Stopped. Use per-torrent controls or Start all / Stop all; nothing auto-starts unless you opt in.</p>
+          </article>
+          <article class="feature-card feature-magenta">
+            <h3>Play while downloading</h3>
+            <p>Watch through libVLC before a download finishes, with a mini-player, fullscreen controls and 10-second seeking.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Media Library</h3>
+            <p>Keep downloaded media together, play it with one tap and control seeding separately for each torrent.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Adaptive by design</h3>
+            <p>Site / Downloads / Library navigation, a phone bottom bar, a tablet navigation rail, free rotation and compact landscape controls.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Very dark honey</h3>
+            <p>A warm, low-light interface with Dark honey and Black (AMOLED) themes, plus per-site accents in the browser.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install" aria-labelledby="install-title">
+      <div class="container install-layout">
+        <div class="install-heading">
+          <p class="eyebrow">Get BitMellis</p>
+          <h2 id="install-title">Install and verify</h2>
+          <p>Download a signed APK from <a href="https://github.com/Mitroshenkov87/bitmellis/releases">GitHub Releases</a>. Choose the build that matches your device.</p>
+          <p class="requirement"><strong>Requires Android 15 (API 35) or newer.</strong> Allow installs from unknown sources when Android asks you to authorise the app opening the APK.</p>
+          <a class="button button-primary" href="https://github.com/Mitroshenkov87/bitmellis/releases/latest">Download v1.0.0</a>
+        </div>
+
+        <div class="install-details">
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Available APK builds">
+            <table>
+              <thead>
+                <tr><th scope="col">APK</th><th scope="col">Devices</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>arm64-v8a</code></td><td>Almost all modern phones and tablets</td></tr>
+                <tr><td><code>x86_64</code></td><td>Emulators and Chromebooks</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="verify-card">
+            <h3>1. Check the file checksum</h3>
+            <p>Download <code>SHA256SUMS.txt</code> from the same release, place it beside the APKs and run:</p>
+            <pre><code>sha256sum -c SHA256SUMS.txt</code></pre>
+
+            <h3>2. Check the signing certificate</h3>
+            <p>The release certificate SHA-256 fingerprint is:</p>
+            <p><code class="fingerprint">DF:02:34:A7:72:E6:ED:68:0C:C0:05:A7:93:50:CF:18:E8:40:0A:FC:BB:F8:74:75:DC:3F:4D:DD:2F:D7:F8:BB</code></p>
+            <pre><code>apksigner verify --print-certs &lt;apk&gt;</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="open-source" aria-labelledby="open-source-title">
+      <div class="container open-source">
+        <div>
+          <p class="eyebrow">Free software, built on free software</p>
+          <h2 id="open-source-title">Open source at its core</h2>
+          <p>BitMellis is a fork of <a href="https://gitlab.com/proninyaroslav/libretorrent">LibreTorrent</a> by Yaroslav Pronin and contributors. The name combines “Bit” for BitTorrent with <em>mellis</em>, Latin for “of honey”.</p>
+          <p>The app is licensed under <a href="https://github.com/Mitroshenkov87/bitmellis/blob/main/LICENSE.md">GPL-3.0-or-later</a>. Its major components include libtorrent4j (MIT), libtorrent (BSD-3-Clause), GeckoView (MPL-2.0), libVLC (LGPL-2.1-or-later), uBlock Origin (GPL-3.0), tor-android (BSD-3-Clause) and IPtProxy (MIT).</p>
+          <p><a href="https://github.com/Mitroshenkov87/bitmellis/blob/main/NOTICE">See all third-party components and licences</a></p>
+        </div>
+        <aside class="legal-note" aria-labelledby="legal-title">
+          <h3 id="legal-title">Use it responsibly</h3>
+          <p>BitMellis is a general-purpose browser and BitTorrent client. It does not host, index or link to content. Download and share only what you have the right to download and share.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>BitMellis</strong><br>Browse, download and play.</p>
+      <nav aria-label="Project links">
+        <a href="https://github.com/Mitroshenkov87/bitmellis">GitHub</a>
+        <a href="https://github.com/Mitroshenkov87/bitmellis/releases">Releases</a>
+        <a href="https://github.com/Mitroshenkov87/bitmellis/blob/main/LICENSE.md">Licence</a>
+        <a href="https://github.com/Mitroshenkov87/bitmellis/blob/main/PRIVACY.md">Privacy</a>
+        <a href="https://github.com/Mitroshenkov87/bitmellis/blob/main/CHANGELOG.md">Changelog</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

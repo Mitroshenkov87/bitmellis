@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <!-- BitMellis icon master: cyberpunk circuit hex (variant B, picked by the owner 2026-12-08).
+       Pointy-top hexagon drawn as PCB traces with node pads, one bee in the middle,
+       a down-arrow below it (torrent hint), magenta 0/1 bits. Flat, 4 colours:
+       #0D0B08 background, #F2A91E honey amber, #22E5FF cyan, #FF2E88 magenta.
+       108x108 = Android adaptive icon canvas; the artwork stays inside the 66dp safe circle.
+       Digits are converted to paths (JetBrains Mono ExtraBold outlines). -->
+  <rect width="108" height="108" fill="#0D0B08"/>
+
+  <!-- hexagon outline as six PCB trace segments (trimmed at the vertices) -->
+  <g stroke="#22E5FF" stroke-width="3.8" stroke-linecap="round" fill="none">
+    <line x1="58.33" y1="26.5" x2="75.65" y2="36.5"/>
+    <line x1="79.98" y1="44" x2="79.98" y2="64"/>
+    <line x1="75.65" y1="71.5" x2="58.33" y2="81.5"/>
+    <line x1="49.67" y1="81.5" x2="32.35" y2="71.5"/>
+    <line x1="28.02" y1="64" x2="28.02" y2="44"/>
+    <line x1="32.35" y1="36.5" x2="49.67" y2="26.5"/>
+    <!-- stub traces with 45-degree bends -->
+    <polyline points="41,31.5 42.76,34.53 45.5,34.53"/>
+    <line x1="79.98" y1="54" x2="75.8" y2="54"/>
+  </g>
+
+  <!-- node pads at the vertices + stub end pads (cyan rings, black holes) -->
+  <g fill="#22E5FF">
+    <circle cx="54" cy="24" r="2.7"/>
+    <circle cx="79.98" cy="39" r="2.7"/>
+    <circle cx="79.98" cy="69" r="2.7"/>
+    <circle cx="54" cy="84" r="2.7"/>
+    <circle cx="28.02" cy="69" r="2.7"/>
+    <circle cx="28.02" cy="39" r="2.7"/>
+    <circle cx="46.8" cy="34.53" r="2"/>
+    <circle cx="74.5" cy="54" r="2"/>
+  </g>
+  <g fill="#0D0B08">
+    <circle cx="54" cy="24" r="1.3"/>
+    <circle cx="79.98" cy="39" r="1.3"/>
+    <circle cx="79.98" cy="69" r="1.3"/>
+    <circle cx="54" cy="84" r="1.3"/>
+    <circle cx="28.02" cy="69" r="1.3"/>
+    <circle cx="28.02" cy="39" r="1.3"/>
+    <circle cx="46.8" cy="34.53" r="0.9"/>
+    <circle cx="74.5" cy="54" r="0.9"/>
+  </g>
+
+  <!-- small square bits soldered onto the lower traces -->
+  <rect x="39.25" y="74.75" width="3.5" height="3.5" fill="#FF2E88"/>
+  <rect x="65.25" y="74.75" width="3.5" height="3.5" fill="#FF2E88"/>
+
+  <!-- binary digits along the side traces -->
+  <path d="M36.308 56.16Q35.132 56.16 34.268 55.72Q33.404 55.28 32.932 54.48962962962963Q32.46 53.69925925925926 32.46 52.64V47.68Q32.46 46.624 32.931 45.83022818791946Q33.402 45.036456375838924 34.2655 44.59822818791946Q35.129 44.16 36.297777777777775 44.16Q37.484 44.16 38.340210526315786 44.59822818791946Q39.19642105263158 45.036456375838924 39.66821052631579 45.83022818791946Q40.14 46.624 40.14 47.68V52.64Q40.14 53.69925925925926 39.668 54.48962962962963Q39.196 55.28 38.34 55.72Q37.484 56.16 36.308 56.16ZM36.308 54.08Q37.052 54.08 37.476 53.696Q37.9 53.312 37.9 52.64V47.68Q37.9 47.007999999999996 37.476 46.623999999999995Q37.052 46.24 36.3 46.24Q35.548 46.24 35.124 46.623999999999995Q34.7 47.007999999999996 34.7 47.68V52.64Q34.7 53.312 35.132000000000005 53.696Q35.564 54.08 36.308 54.08ZM36.30551724137931 51.264Q35.804 51.264 35.492000000000004 50.94615730337079Q35.18 50.628314606741576 35.18 50.10480898876405Q35.18 49.6 35.48951724137931 49.296Q35.79903448275862 48.992 36.30551724137931 48.992Q36.812 48.992 37.116 49.298Q37.42 49.604 37.42 50.104727272727274Q37.42 50.624 37.11351724137931 50.944Q36.807034482758624 51.264 36.30551724137931 51.264Z" fill="#FF2E88"/>
+  <path d="M70.28 68.0V65.92H73.224V58.512L70.248 60.72V58.24L72.984 56.32H75.624V65.92H77.96000000000001V68.0Z" fill="#FF2E88"/>
+
+  <!-- the bee in the middle cutout -->
+  <g transform="translate(54 42.5) scale(1.15)">
+    <polygon points="-2.2,-2.6 -9.5,-6.2 -8.6,-1.4 -3.0,0.6" fill="#22E5FF"/>
+    <polygon points="2.2,-2.6 9.5,-6.2 8.6,-1.4 3.0,0.6" fill="#22E5FF"/>
+    <polygon points="-3.4,0.2 3.4,0.2 3.4,5.2 0,9.2 -3.4,5.2" fill="#F2A91E"/>
+    <rect x="-3.4" y="1.7" width="6.8" height="1.3" fill="#0D0B08"/>
+    <rect x="-3.3" y="4.0" width="6.6" height="1.2" fill="#0D0B08"/>
+    <polygon points="-2.8,-3.6 2.8,-3.6 3.2,-0.4 -3.2,-0.4" fill="#F2A91E"/>
+    <polygon points="-2.0,-6.4 2.0,-6.4 2.4,-4.2 -2.4,-4.2" fill="#F2A91E"/>
+    <polygon points="-1.7,-6.3 -2.8,-8.9 -1.8,-9.3 -0.8,-6.5" fill="#F2A91E"/>
+    <polygon points="1.7,-6.3 2.8,-8.9 1.8,-9.3 0.8,-6.5" fill="#F2A91E"/>
+  </g>
+
+  <!-- pixel-stepped down-arrow (torrent hint), inside the cell: thick shaft + wide triangular head -->
+  <polygon fill="#F2A91E" points="50.5,57.5 57.5,57.5 57.5,65.5 65.5,65.5 54,77.5 42.5,65.5 50.5,65.5"/>
+</svg>
