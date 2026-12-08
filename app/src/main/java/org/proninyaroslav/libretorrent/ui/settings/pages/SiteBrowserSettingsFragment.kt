@@ -29,6 +29,7 @@ import com.mitroshenkov.bitmellis.R
 import org.proninyaroslav.libretorrent.ui.settings.CustomPreferenceFragment
 import org.proninyaroslav.libretorrent.ui.shell.BrowserStore
 import org.proninyaroslav.libretorrent.ui.shell.ShellPreferences
+import org.proninyaroslav.libretorrent.ui.shell.UBlockState
 import org.proninyaroslav.libretorrent.ui.shell.tor.BridgeMode
 import org.proninyaroslav.libretorrent.ui.shell.tor.TorBridges
 import org.proninyaroslav.libretorrent.ui.shell.tor.TorManager
@@ -37,8 +38,8 @@ import org.proninyaroslav.libretorrent.ui.shell.tor.TorUi
 
 /**
  * Settings > Site browser: home page (the shell's own pref, same as the
- * browser menu's "Home page" dialog), uBlock Origin info (bundled built-in
- * extension, always active; no on/off switch exists) and "Clear browsing
+ * browser menu's "Home page" dialog), live uBlock Origin install state with
+ * dashboard/retry (no on/off switch exists) and "Clear browsing
  * data" (GeckoView StorageController, behind a confirmation dialog).
  * fix17: Tor for the site browser only — switch, live status, New identity,
  * Bridges (None / obfs4 / Snowflake / custom lines); see TorManager.
@@ -73,7 +74,27 @@ class SiteBrowserSettingsFragment : CustomPreferenceFragment() {
                 true
             }
 
+        findPreference<Preference>(getString(R.string.pref_key_site_ublock))
+            ?.setOnPreferenceClickListener {
+                val state = BrowserStore.uBlockState.value
+                val canOpen = state is UBlockState.Ready && state.optionsUrl != null
+                BrowserStore.openUBlockDashboard(requireContext())
+                if (canOpen) {
+                    (activity as? org.proninyaroslav.libretorrent.ui.shell.MainShellActivity)?.showSite()
+                }
+                true
+            }
+
         initTor()
+    }
+
+    private fun renderUBlock(state: UBlockState) {
+        val summary = when (state) {
+            UBlockState.Installing -> getString(R.string.pref_site_ublock_starting)
+            is UBlockState.Ready -> getString(R.string.pref_site_ublock_active, state.version)
+            is UBlockState.Failed -> getString(R.string.pref_site_ublock_failed)
+        }
+        findPreference<Preference>(getString(R.string.pref_key_site_ublock))?.summary = summary
     }
 
     private fun initTor() {
@@ -227,7 +248,8 @@ class SiteBrowserSettingsFragment : CustomPreferenceFragment() {
         binding.appBar.setTitle(R.string.settings_section_site_browser)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                TorManager.ui.collect { renderTor(it) }
+                launch { TorManager.ui.collect { renderTor(it) } }
+                launch { BrowserStore.uBlockState.collect { renderUBlock(it) } }
             }
         }
     }

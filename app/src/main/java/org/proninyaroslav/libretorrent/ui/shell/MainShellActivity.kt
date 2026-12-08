@@ -56,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -65,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -99,7 +100,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class ShellTab { SITE, DOWNLOADS, LIBRARY }
+private enum class ShellTab { SITE, DOWNLOADS, LIBRARY, SETTINGS }
 
 /**
  * BitMellis launcher activity: an adaptive Compose shell (Material 3
@@ -122,8 +123,8 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
     // Hoisted from the shell composition (rememberSaveable); survives rotation.
     private var tabState: MutableState<ShellTab>? = null
-    private val innerDestIsHome = mutableStateOf(true)
-    private val siteSettingsVisible = mutableStateOf(false)
+    private val innerDestination = mutableIntStateOf(R.id.homeFragment)
+    private val settingsDestination = mutableIntStateOf(0)
     private lateinit var contentHolder: FrameLayout
     private lateinit var navHostContainer: View
     // True while a torrent-flow intent is being handled: the first-run
@@ -238,12 +239,14 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                 SideEffect { updateSectionVisibility() }
                 ShellScaffold(
                     selected = tab.value,
-                    highlighted = if (siteSettingsVisible.value) ShellTab.SITE else tab.value,
+                    highlighted = highlightedTab(innerDestination.intValue, settingsDestination.intValue),
                     onSelect = ::selectShellTab,
                     contentHolder = contentHolder,
                     onPlay = ::onLibraryPlay,
                     sitesOpen = sitesOpen.value,
-                    onSites = { open -> sitesOpen.value = open }
+                    onSites = { open ->
+                        if (open) openSitesSettings() else sitesOpen.value = false
+                    }
                 )
                 FirstRunHomePageDialog(suppressed = torrentIntentActive.value)
             }
@@ -260,8 +263,8 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         // LibreTorrent's inner Torrents/RSS/Settings bar (compact) and rail
         // (sw600dp-land / large-port) are hidden by NavBarFragment because
         // hidesInnerNavigation() is true: the shell suite is the only
-        // navigation. Settings is a gear in the torrent list's top bar, RSS is
-        // in its overflow menu (HomeFragment.initShellMenuItems).
+        // navigation. Settings is the fourth shell tab (also offered by gear
+        // buttons); RSS stays in the Downloads overflow menu.
 
         // Runs only when NavBarFragment's own callback is not active; the common
         // path goes through onBackPressedIntercept() below.
@@ -385,15 +388,21 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     override fun hidesInnerNavigation(): Boolean = true
 
     override fun onInnerNavDestinationChanged(destinationId: Int) {
-        innerDestIsHome.value = destinationId == R.id.homeFragment
+        val leavingSettings = innerDestination.intValue == R.id.settings_nav ||
+                innerDestination.intValue == R.id.settingsFragment
+        innerDestination.intValue = destinationId
         if (destinationId != R.id.settingsFragment && destinationId != R.id.settings_nav) {
-            siteSettingsVisible.value = false
+            settingsDestination.intValue = 0
+            if (leavingSettings && currentTab() == ShellTab.SETTINGS &&
+                destinationId == R.id.homeFragment
+            ) {
+                tabState?.value = ShellTab.DOWNLOADS
+            }
         }
     }
 
     override fun onSettingsDestinationChanged(destinationId: Int) {
-        siteSettingsVisible.value = destinationId == R.id.siteBrowserSettingsFragment ||
-                destinationId == R.id.sitesSettingsFragment
+        settingsDestination.intValue = destinationId
     }
 
     /** Plays a torrent stream URL (local stream server) in the in-app player. */
@@ -413,35 +422,56 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
     private fun currentTab(): ShellTab = tabState?.value ?: ShellTab.SITE
 
-    /** Site tab Tor menu -> Settings > Site browser, highlighted as Site. */
-    fun openTorSettings() {
+    private fun highlightedTab(innerDestinationId: Int, settingsDestinationId: Int): ShellTab {
+        if (currentTab() != ShellTab.DOWNLOADS) return currentTab()
+        return if (innerDestinationId == R.id.settingsFragment ||
+            innerDestinationId == R.id.settings_nav || settingsDestinationId != 0
+        ) {
+            ShellTab.SETTINGS
+        } else {
+            ShellTab.DOWNLOADS
+        }
+    }
+
+    fun openSettings() {
         sitesOpen.value = false
-        tabState?.value = ShellTab.DOWNLOADS
+        tabState?.value = ShellTab.SETTINGS
         updateSectionVisibility()
-        SettingsFragment.requestOpen(getString(R.string.pref_key_site_browser_settings))
+        SettingsFragment.requestRoot()
         findCurrentNavBarFragment()?.navigateTo(R.id.settings_nav)
     }
 
+    private fun openSettingsPage(key: String) {
+        sitesOpen.value = false
+        tabState?.value = ShellTab.SETTINGS
+        updateSectionVisibility()
+        SettingsFragment.requestOpen(key)
+        findCurrentNavBarFragment()?.navigateTo(R.id.settings_nav)
+    }
+
+    fun openTorSettings() = openSettingsPage(getString(R.string.pref_key_site_browser_settings))
+
+    private fun openSitesSettings() = openSettingsPage(getString(R.string.pref_key_sites_settings))
+
+    fun showSite() = selectShellTab(ShellTab.SITE)
+
     private fun selectShellTab(tab: ShellTab) {
-        // Re-selecting Downloads while Settings / RSS / torrent details (the
-        // phone's sliding detail pane, same inner destination) or a list
-        // selection is open returns to the torrent list (the usual "tap the
-        // current tab to go to its top").
-        if (tab == ShellTab.DOWNLOADS && currentTab() == ShellTab.DOWNLOADS) {
+        sitesOpen.value = false
+        if (tab == ShellTab.SETTINGS) {
+            openSettings()
+            return
+        }
+        if (tab == ShellTab.DOWNLOADS) {
             findCurrentNavBarFragment()?.popToStart()
         }
-        if (tab == ShellTab.SITE && siteSettingsVisible.value) {
-            sitesOpen.value = false
-        }
-        siteSettingsVisible.value = false
         tabState?.value = tab
         updateSectionVisibility()
     }
 
     private fun updateSectionVisibility() {
         if (!::navHostContainer.isInitialized) return
-        val downloads = currentTab() == ShellTab.DOWNLOADS
-        navHostContainer.visibility = if (downloads) View.VISIBLE else View.GONE
+        val showViews = currentTab() == ShellTab.DOWNLOADS || currentTab() == ShellTab.SETTINGS
+        navHostContainer.visibility = if (showViews) View.VISIBLE else View.GONE
     }
 
     override fun onMagnetLink(uri: Uri) {
@@ -582,6 +612,16 @@ private fun ShellScaffold(
                 colors = navColors,
                 modifier = Modifier.testTag("shell_nav_library")
             )
+            item(
+                selected = highlighted == ShellTab.SETTINGS,
+                onClick = { onSelect(ShellTab.SETTINGS) },
+                icon = {
+                    Icon(painterResource(R.drawable.ic_settings_24px), contentDescription = null)
+                },
+                label = { Text(stringResource(R.string.settings)) },
+                colors = navColors,
+                modifier = Modifier.testTag("shell_nav_settings")
+            )
         }
     ) {
         ShellContent(
@@ -621,7 +661,7 @@ private fun ShellContent(
                     BrowserScreen(onOpenSites = { onSites(true) })
                 }
                 ShellTab.LIBRARY -> LibraryScreen(onPlay = onPlay)
-                ShellTab.DOWNLOADS -> Unit
+                ShellTab.DOWNLOADS, ShellTab.SETTINGS -> Unit
             }
         }
         MiniPlayerBar()
@@ -641,7 +681,9 @@ private fun CompactLandscapeNavigation(highlighted: ShellTab, onSelect: (ShellTa
                 tab = ShellTab.SITE,
                 highlighted = highlighted,
                 onSelect = onSelect,
-                icon = Icons.Filled.Public,
+                icon = { tint ->
+                    Icon(Icons.Filled.Public, null, tint = tint, modifier = Modifier.size(22.dp))
+                },
                 label = R.string.shell_tab_site,
                 tag = "shell_nav_site",
                 modifier = Modifier.weight(1f)
@@ -650,7 +692,9 @@ private fun CompactLandscapeNavigation(highlighted: ShellTab, onSelect: (ShellTa
                 tab = ShellTab.DOWNLOADS,
                 highlighted = highlighted,
                 onSelect = onSelect,
-                icon = Icons.Filled.Download,
+                icon = { tint ->
+                    Icon(Icons.Filled.Download, null, tint = tint, modifier = Modifier.size(22.dp))
+                },
                 label = R.string.shell_tab_downloads,
                 tag = "shell_nav_downloads",
                 modifier = Modifier.weight(1f)
@@ -659,9 +703,27 @@ private fun CompactLandscapeNavigation(highlighted: ShellTab, onSelect: (ShellTa
                 tab = ShellTab.LIBRARY,
                 highlighted = highlighted,
                 onSelect = onSelect,
-                icon = Icons.Filled.VideoLibrary,
+                icon = { tint ->
+                    Icon(Icons.Filled.VideoLibrary, null, tint = tint, modifier = Modifier.size(22.dp))
+                },
                 label = R.string.shell_tab_library,
                 tag = "shell_nav_library",
+                modifier = Modifier.weight(1f)
+            )
+            CompactNavigationItem(
+                tab = ShellTab.SETTINGS,
+                highlighted = highlighted,
+                onSelect = onSelect,
+                icon = { tint ->
+                    Icon(
+                        painterResource(R.drawable.ic_settings_24px),
+                        null,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                label = R.string.settings,
+                tag = "shell_nav_settings",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -673,7 +735,7 @@ private fun CompactNavigationItem(
     tab: ShellTab,
     highlighted: ShellTab,
     onSelect: (ShellTab) -> Unit,
-    icon: ImageVector,
+    icon: @Composable (Color) -> Unit,
     label: Int,
     tag: String,
     modifier: Modifier = Modifier
@@ -686,7 +748,7 @@ private fun CompactNavigationItem(
             .height(52.dp)
             .testTag(tag)
             .selectable(selected = selected, role = Role.Tab) { onSelect(tab) }
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 2.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -694,21 +756,16 @@ private fun CompactNavigationItem(
             modifier = Modifier
                 .clip(RoundedCornerShape(24.dp))
                 .background(if (selected) cs.primary else Color.Transparent)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+            icon(contentColor)
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = stringResource(label),
                 color = contentColor,
                 maxLines = 1,
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelSmall
             )
         }
     }

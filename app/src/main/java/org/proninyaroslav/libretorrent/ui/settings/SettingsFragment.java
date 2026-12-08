@@ -51,15 +51,27 @@ public class SettingsFragment extends AbstractListDetailFragment {
      */
     @Nullable
     private static String pendingOpenKey;
+    private static boolean pendingRoot;
     @Nullable
     private static java.lang.ref.WeakReference<SettingsFragment> resumed;
 
     public static void requestOpen(@NonNull String key) {
+        pendingRoot = false;
         var live = resumed != null ? resumed.get() : null;
         if (live != null && live.isAdded()) {
             live.openPreference(key);
         } else {
             pendingOpenKey = key;
+        }
+    }
+
+    public static void requestRoot() {
+        var live = resumed != null ? resumed.get() : null;
+        if (live != null && live.isAdded()) {
+            live.showRoot();
+        } else {
+            pendingRoot = true;
+            pendingOpenKey = null;
         }
     }
 
@@ -82,6 +94,10 @@ public class SettingsFragment extends AbstractListDetailFragment {
                     detailNavController.addOnDestinationChangedListener(detailDestinationListener);
                 }
                 notifyShellSettingsDestination();
+                if (pendingRoot) {
+                    pendingRoot = false;
+                    showRoot();
+                }
                 var key = pendingOpenKey;
                 if (key != null) {
                     pendingOpenKey = null;
@@ -204,6 +220,13 @@ public class SettingsFragment extends AbstractListDetailFragment {
     public NavHostFragment onCreateDetailPaneNavHostFragment() {
         detailNavHostFragment = NavHostFragment.create(R.navigation.settings_two_pane_graph);
         return detailNavHostFragment;
+    }
+
+    private void showRoot() {
+        var navController = getDetailPaneNavHostFragment().getNavController();
+        navController.popBackStack(navController.getGraph().getStartDestinationId(), false);
+        getSlidingPaneLayout().closePane();
+        notifyShellSettingsDestination();
     }
 
     private void openPreference(String key) {

@@ -716,6 +716,7 @@
     <string name="shell_home_page_use_current">Use current page</string>
     <string name="shell_home_page_skip">Skip</string>
     <string name="shell_ublock_not_ready">uBlock Origin is still starting, try again in a moment</string>
+    <string name="shell_ublock_failed">uBlock Origin failed to load</string>
     <string name="shell_download_unsupported">Downloads are not supported yet: %1$s</string>
     <string name="shell_add_torrent_failed">Could not open the add torrent screen</string>
 
@@ -761,7 +762,10 @@
     <string name="pref_site_home_page_builtin">Built-in start page</string>
     <string name="pref_site_home_page_dialog_msg">Leave empty for the built-in start page.</string>
     <string name="pref_site_ublock_title">uBlock Origin</string>
-    <string name="pref_site_ublock_summary">Always on. Filters: Site › menu.</string>
+    <string name="pref_site_ublock_summary">Starting…</string>
+    <string name="pref_site_ublock_active">Active, version %1$s</string>
+    <string name="pref_site_ublock_starting">Starting…</string>
+    <string name="pref_site_ublock_failed">Failed to load. Tap to retry.</string>
     <string name="pref_site_clear_data_title">Clear browsing data</string>
     <string name="pref_site_clear_data_summary">Cookies, logins, site storage, cache and history</string>
     <string name="pref_site_clear_data_dialog_title">Clear browsing data?</string>

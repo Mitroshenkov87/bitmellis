@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,6 +102,16 @@ fun LibraryScreen(onPlay: (LibraryFile) -> Unit) {
                 onCheckedChange = { showAllFiles = it },
                 modifier = Modifier.padding(start = 8.dp)
             )
+            IconButton(
+                onClick = { context.findShellActivity()?.openSettings() },
+                modifier = Modifier.testTag("library_settings_button")
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_settings_24px),
+                    contentDescription = stringResource(R.string.settings),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
 
         val list = torrents

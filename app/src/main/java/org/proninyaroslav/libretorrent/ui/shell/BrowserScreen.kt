@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -226,6 +227,7 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
     // Text typed into the address bar (null = not typing): preset suggestions.
     var typed by remember { mutableStateOf<String?>(null) }
     val activeProfile = SiteProfiles.activeProfile()
+    val showReload = LocalConfiguration.current.screenWidthDp >= 400
     Column {
         // Fixed height: the 48dp icon buttons and the 48dp address field share
         // one vertical centre in every orientation / size class.
@@ -272,10 +274,22 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
                 modifier = Modifier.weight(1f)
             )
             TorIndicator()
-            IconButton(onClick = { tab?.session?.reload() }) {
+            if (showReload) {
+                IconButton(onClick = { tab?.session?.reload() }) {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = stringResource(R.string.shell_browser_reload)
+                    )
+                }
+            }
+            IconButton(
+                onClick = { context.findShellActivity()?.openSettings() },
+                modifier = Modifier.testTag("browser_settings_button")
+            ) {
                 Icon(
-                    Icons.Filled.Refresh,
-                    contentDescription = stringResource(R.string.shell_browser_reload)
+                    painterResource(R.drawable.ic_settings_24px),
+                    contentDescription = stringResource(R.string.settings),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
             Box {
@@ -290,6 +304,14 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.settings)) },
+                        onClick = {
+                            menuExpanded = false
+                            context.findShellActivity()?.openSettings()
+                        },
+                        modifier = Modifier.testTag("browser_menu_settings")
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.shell_browser_home)) },
                         onClick = {
@@ -309,7 +331,8 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
                         onClick = {
                             menuExpanded = false
                             BrowserStore.openUBlockDashboard(context)
-                        }
+                        },
+                        modifier = Modifier.testTag("browser_menu_ublock")
                     )
                 }
             }
@@ -443,7 +466,7 @@ private val TorHoney = Color(0xFFF2A91E)
 private val TorCyan = Color(0xFF22E5FF)
 private val TorMagenta = Color(0xFFFF2E88)
 
-private fun Context.findShellActivity(): MainShellActivity? {
+internal fun Context.findShellActivity(): MainShellActivity? {
     var c: Context? = this
     while (c != null) {
         if (c is MainShellActivity) return c

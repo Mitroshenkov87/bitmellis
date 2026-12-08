@@ -71,7 +71,7 @@ on phone and tablet profiles.
 ## Install
 
 Download a signed APK from [GitHub Releases](https://github.com/Mitroshenkov87/bitmellis/releases).
-The latest release is [v1.0.0](https://github.com/Mitroshenkov87/bitmellis/releases/tag/v1.0.0).
+The latest release is [v1.0.1](https://github.com/Mitroshenkov87/bitmellis/releases/tag/v1.0.1).
 
 | APK | Devices |
 | --- | --- |

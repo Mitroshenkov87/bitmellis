@@ -2,6 +2,23 @@
 
 All notable changes to BitMellis are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic version names.
 
+## [1.0.1] - 2026-12-08
+
+### Fixed
+
+- uBlock Origin did not load in release builds because its `_locales` folder was dropped from the APK; ads were not blocked and the app said "still starting" forever.
+- The app now shows the real uBlock Origin state: Starting, Active with version, or Failed with retry.
+
+### Added
+
+- Settings as a fourth navigation tab on phones and tablets.
+- Settings gear buttons on Site, Library and Downloads, and a Settings item in the Site menu.
+- CI asset check for the bundled extension and a short smoke mode.
+
+### Changed
+
+- Every settings page highlights the Settings tab.
+
 ## [1.0.0] - 2026-12-08
 
 First public BitMellis release.

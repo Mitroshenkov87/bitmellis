@@ -361,9 +361,13 @@ public class HomeFragment extends AbstractListDetailFragment {
             viewModel.stopEngine();
             activity.finish();
         } else if (itemId == R.id.settings_menu) {
-            var navBarFragment = activity.findNavBarFragment(this);
-            if (navBarFragment != null) {
-                navBarFragment.navigateTo(R.id.settings_nav);
+            if (activity instanceof org.proninyaroslav.libretorrent.ui.shell.MainShellActivity shell) {
+                shell.openSettings();
+            } else {
+                var navBarFragment = activity.findNavBarFragment(this);
+                if (navBarFragment != null) {
+                    navBarFragment.navigateTo(R.id.settings_nav);
+                }
             }
         } else if (itemId == R.id.feeds_menu) {
             var navBarFragment = activity.findNavBarFragment(this);
@@ -390,6 +394,10 @@ public class HomeFragment extends AbstractListDetailFragment {
         var settings = menu.findItem(R.id.settings_menu);
         if (settings != null) {
             settings.setVisible(shell);
+            View action = settings.getActionView();
+            if (action != null) {
+                action.setOnClickListener(v -> onMenuItemClickListener(settings));
+            }
         }
         var feeds = menu.findItem(R.id.feeds_menu);
         if (feeds != null) {

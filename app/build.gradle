@@ -109,9 +109,9 @@ android {
                 minorApiLevel = 2
             }
         }
-        // Base code; per-ABI addends below produce 100002 and 100004.
-        versionCode 100000
-        versionName '1.0.0'
+        // Base code; per-ABI addends below produce 100102 and 100104.
+        versionCode 100100
+        versionName '1.0.1'
         vectorDrawables.useSupportLibrary = true
 
         ndk {
@@ -194,6 +194,11 @@ android {
             include stAbi
             universalApk = false
         }
+    }
+
+    androidResources {
+        // Keep WebExtension _locales: aapt2's default <dir>_* rule drops them.
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
     }
 
     packaging {

@@ -39,6 +39,9 @@ jobs:
           key-password: ${{ secrets.BITMELLIS_KEY_PASSWORD }}
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      - name: Check bundled uBlock Origin assets
+        run: bash .github/scripts/check-ublock-assets.sh --apk "${{ steps.build.outputs.apk-path }}"
+
       - name: Rename APK
         id: rename
         env:

@@ -35,6 +35,8 @@ import org.proninyaroslav.libretorrent.ui.shell.tor.TorManager
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Callbacks from the embedded browser into the shell activity. */
 interface BrowserActionHandler {
@@ -58,6 +60,12 @@ class BrowserTab(val session: GeckoSession) {
     var canGoForward by mutableStateOf(false)
     /** Web load refused while Tor is on but not connected; loaded once routing is ready. */
     var pendingUri: String? = null
+}
+
+sealed interface UBlockState {
+    data object Installing : UBlockState
+    data class Ready(val version: String, val optionsUrl: String?, val tookMs: Long) : UBlockState
+    data class Failed(val reason: String) : UBlockState
 }
 
 /**
@@ -93,6 +101,8 @@ object BrowserStore {
     private var appContext: Context? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val _uBlockState = MutableStateFlow<UBlockState>(UBlockState.Installing)
+    val uBlockState = _uBlockState.asStateFlow()
 
     /**
      * Home page of the active site profile (fix14); for the default profile
@@ -181,40 +191,70 @@ object BrowserStore {
     }
 
     private fun installUBlockOrigin(runtime: GeckoRuntime) {
+        _uBlockState.value = UBlockState.Installing
+        uBlockExtension = null
+        val startedAt = android.os.SystemClock.elapsedRealtime()
         try {
             runtime.webExtensionController
                 .ensureBuiltIn(UBLOCK_EXTENSION_URI, UBLOCK_EXTENSION_ID)
                 .accept({ extension ->
+                    if (extension == null) {
+                        uBlockInstallFailed(IllegalStateException("ensureBuiltIn returned no extension"))
+                        return@accept
+                    }
+                    val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
                     uBlockExtension = extension
+                    val version = extension.metaData?.version.orEmpty()
+                    val optionsUrl = extension.metaData?.optionsPageUrl
+                    _uBlockState.value = UBlockState.Ready(version, optionsUrl, tookMs)
                     Log.i(
                         TAG,
-                        "uBlock Origin installed, version " +
-                                "${extension?.metaData?.version}, " +
-                                "options: ${extension?.metaData?.optionsPageUrl}"
+                        "uBlock Origin installed, version $version, options: $optionsUrl, took $tookMs ms"
                     )
                 }, { throwable ->
-                    Log.e(TAG, "uBlock Origin install failed", throwable)
+                    uBlockInstallFailed(throwable ?: Throwable("unknown error"))
                 })
         } catch (e: Exception) {
-            Log.e(TAG, "uBlock Origin install failed", e)
+            uBlockInstallFailed(e)
         }
     }
 
-    /**
-     * Opens uBlock Origin's dashboard (its options page) in a new tab.
-     * Shows a toast if the extension has not finished installing yet.
-     */
+    private fun uBlockInstallFailed(throwable: Throwable) {
+        val reason = throwable.message ?: throwable.javaClass.simpleName
+        uBlockExtension = null
+        _uBlockState.value = UBlockState.Failed(reason)
+        Log.e(TAG, "uBlock Origin install failed: $reason", throwable)
+    }
+
+    fun retryUBlockInstall(context: Context) {
+        appContext = context.applicationContext
+        installUBlockOrigin(runtime(context))
+    }
+
+    /** Opens uBlock Origin's options page, or reports/retries a failed install. */
     fun openUBlockDashboard(context: Context) {
         appContext = context.applicationContext
-        val url = uBlockExtension?.metaData?.optionsPageUrl
-        if (url == null) {
-            mainHandler.post {
-                Toast.makeText(context, R.string.shell_ublock_not_ready, Toast.LENGTH_SHORT).show()
+        when (val state = _uBlockState.value) {
+            UBlockState.Installing -> showUBlockToast(context, R.string.shell_ublock_not_ready)
+            is UBlockState.Failed -> {
+                showUBlockToast(context, R.string.shell_ublock_failed)
+                retryUBlockInstall(context)
             }
-            return
+            is UBlockState.Ready -> {
+                val url = state.optionsUrl
+                if (url == null) {
+                    showUBlockToast(context, R.string.shell_ublock_failed)
+                    retryUBlockInstall(context)
+                    return
+                }
+                val tab = newTab(context, loadHome = false)
+                tab.session.loadUri(url)
+            }
         }
-        val tab = newTab(context, loadHome = false)
-        tab.session.loadUri(url)
+    }
+
+    private fun showUBlockToast(context: Context, message: Int) {
+        mainHandler.post { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 
     /**

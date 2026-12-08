@@ -124,6 +124,11 @@ TORRENT_URL="${TORRENT_URL:-https://webtorrent.io/torrents/big-buck-bunny.torren
 DOWNLOAD_WAIT="${DOWNLOAD_WAIT:-180}"
 PLAY_WAIT="${PLAY_WAIT:-60}"
 COMPLETE_WAIT="${COMPLETE_WAIT:-420}"
+SMOKE_MODE="${SMOKE_MODE:-full}"
+case "${SMOKE_MODE}" in
+  full|short) ;;
+  *) echo "SMOKE_MODE must be full or short" >&2; exit 2 ;;
+esac
 DEFAULT_PKG="com.mitroshenkov.bitmellis"
 SHELL_ACTIVITY="org.proninyaroslav.libretorrent.ui.shell.MainShellActivity"
 TORRENT_NAME_RE='Big Buck Bunny'
@@ -163,7 +168,7 @@ trap 'rm -rf "${WORK}"' EXIT
 
 : > "${LOG}"
 {
-  echo "## Emulator smoke test — ${PROFILE}"
+  echo "## Emulator smoke test — ${PROFILE} — ${SMOKE_MODE} mode"
   echo
   echo "| Step | Result | Details |"
   echo "| --- | --- | --- |"
@@ -863,7 +868,7 @@ if [ -z "${PKG:-}" ]; then
   fi
   PKG="${PKG:-${DEFAULT_PKG}}"
 fi
-log "APK=${APK} PKG=${PKG} PROFILE=${PROFILE} OUT=${OUT}"
+log "APK=${APK} PKG=${PKG} PROFILE=${PROFILE} OUT=${OUT} SMOKE_MODE=${SMOKE_MODE}"
 
 adb wait-for-device
 ash getprop ro.build.version.sdk | tr -d '\r' | sed 's/^/sdk: /' | tee -a "${LOG}"
@@ -1009,10 +1014,11 @@ step_a() {
   shot 01d-shell-landscape
   set_orientation natural
   dismiss_system_dialogs
-  if ui_has "tag:shell_nav_site || text:Site" && ui_has "tag:shell_nav_library || text:Library"; then
-    record "a4) shell" PASS "Site/Downloads/Library navigation visible (portrait + landscape shots)"
+  if ui_has "tag:shell_nav_site || text:Site" && ui_has "tag:shell_nav_library || text:Library" \
+    && ui_has "tag:shell_nav_downloads || text:Downloads" && ui_has "tag:shell_nav_settings || text:Settings"; then
+    record "a4) shell" PASS "Site/Downloads/Library/Settings navigation visible (portrait + landscape shots)"
   else
-    record "a4) shell" FAIL "shell navigation (Site/Library) not found"
+    record "a4) shell" FAIL "four-item shell navigation not found"
   fi
 }
 step_a
@@ -1071,6 +1077,9 @@ step_b() {
   fi
 }
 step_b
+a logcat -d -v threadtime BrowserStore:V '*:S' > "${OUT}/ublock-log-early.txt" 2>>"${LOG}" || true
+
+if [ "${SMOKE_MODE}" = "full" ]; then
 
 # ---------------------------------------------------------------------------
 # c) add Big Buck Bunny torrent
@@ -2389,14 +2398,16 @@ check_settings_reachable() {
   sleep 2
   shot 09-settings-landscape
   if [ "${NATURAL_LANDSCAPE}" -eq 0 ]; then
-    local nav_bounds nx1 ny1 nx2 ny2
+    local nav_bounds nx1 ny1 nx2 ny2 nav_tab
     dump_ui_hard > /dev/null || true
-    if nav_bounds="$(node_bounds tag:shell_nav_site)"; then
-      read -r nx1 ny1 nx2 ny2 <<< "${nav_bounds}"
-      log "phone landscape bottom nav bounds=${nav_bounds} height=$((ny2 - ny1))px"
-    else
-      log "phone landscape bottom nav bounds unavailable"
-    fi
+    for nav_tab in site downloads library settings; do
+      if nav_bounds="$(node_bounds "tag:shell_nav_${nav_tab}")"; then
+        read -r nx1 ny1 nx2 ny2 <<< "${nav_bounds}"
+        log "phone landscape ${nav_tab} nav bounds=${nav_bounds} height=$((ny2 - ny1))px"
+      else
+        log "phone landscape ${nav_tab} nav bounds unavailable"
+      fi
+    done
   fi
   if [ "${NATURAL_LANDSCAPE}" -eq 1 ]; then
     set_orientation portrait
@@ -2436,15 +2447,15 @@ check_settings_reachable() {
     shot "${sname}"
     if [ "${name}" = "Site browser" ]; then
       local selected_tab="none" tab
-      for tab in Site Downloads Library; do
+      for tab in Site Downloads Library Settings; do
         if find_node "tag:shell_nav_$(printf '%s' "${tab}" | tr '[:upper:]' '[:lower:]') && selected:true" > /dev/null; then
           selected_tab="${tab}"
           break
         fi
       done
-      log "09d Settings > Site browser: selected bottom nav tab=${selected_tab}"
-      if [ "${selected_tab}" != "Site" ]; then
-        record "f) site settings nav" WARN "Site browser is open but ${selected_tab} is highlighted instead of Site"
+      log "09d Settings > Site browser: selected bottom nav tab=${selected_tab}; uBO summary=$(find_node_text 'contains:(Active, version|Starting|Failed to load)' 2>/dev/null || echo unavailable)"
+      if [ "${selected_tab}" != "Settings" ]; then
+        record "f) site settings nav" WARN "Site browser is open but ${selected_tab} is highlighted instead of Settings"
       fi
     fi
     res="opened"
@@ -2772,16 +2783,20 @@ open_sites_settings() {
   find_node "${SITES_SCREEN_Q}" > /dev/null
 }
 
-# open_sites_tab: Site tab -> "Sites" button (top bar of the browser).
+# open_sites_tab: Site tab -> "Sites" button -> Settings > Sites.
 open_sites_tab() {
   go_section Site > /dev/null 2>&1 || return 1
   sleep 2
   dump_ui_hard > /dev/null || true
-  find_node "${SITES_SCREEN_Q} && notin:sliding_pane_detail_container" > /dev/null && return 0
+  if find_node "${SITES_SCREEN_Q}" > /dev/null \
+    && find_node "tag:shell_nav_settings && selected:true" > /dev/null; then
+    return 0
+  fi
   tap_node_fresh "${SITES_BUTTON_Q}" || return 1
   sleep 2
   dump_ui_hard > /dev/null || true
-  find_node "${SITES_SCREEN_Q}" > /dev/null
+  find_node "${SITES_SCREEN_Q}" > /dev/null \
+    && find_node "tag:shell_nav_settings && selected:true" > /dev/null
 }
 
 S_FETCH_NOTE=""
@@ -2986,6 +3001,8 @@ step_s() {
   if [ -n "${site_host}" ] && find_node "tag:site_row || tag:site_row_active" > /dev/null; then
     site_begin_log s3
     tap_site_control site_row || tap_site_control site_row_active || true
+    go_section Site > /dev/null 2>&1 || true
+    sleep 2
     local end=$((SECONDS + 30)) loaded=0 accent_ok=0 icon_ok=0 host_re="${site_host//./\\.}" accent_line=""
     while [ "${SECONDS}" -lt "${end}" ]; do
       if dump_ui_hard > /dev/null && ! find_node "${SITES_SCREEN_Q}" > /dev/null \
@@ -3082,6 +3099,7 @@ step_s() {
   # Only now return to the Site tab for the separate default-look evidence.
   dump_ui_hard > /dev/null || true
   find_node "tag:sites_back" > /dev/null && tap_site_control sites_back
+  go_section Site > /dev/null 2>&1 || true
   sleep 2
   dump_ui_hard > /dev/null || true
   shot 10h-site-default-look
@@ -3533,5 +3551,258 @@ step_t() {
   log "t) tor group took $((SECONDS - T_START))s (cap ${T_TOTAL}s)"
 }
 step_t
+
+fi
+
+# ---------------------------------------------------------------------------
+# fix20: uBlock Origin and Settings entry points. Short mode runs only these
+# after a/b; full mode runs them after the original long sequence.
+# ---------------------------------------------------------------------------
+ublock_log() {
+  cat "${OUT}/ublock-log-early.txt" 2>/dev/null || true
+  a logcat -d -v threadtime BrowserStore:V '*:S' 2>/dev/null | tr -d '\r'
+}
+
+step_ubo() {
+  ensure_app "12) uBlock Origin" || { record "12) uBO install" FAIL "app not healthy"; return 1; }
+  local end=$((SECONDS + 120)) line="" failure="" took=""
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    failure="$(ublock_log | grep 'uBlock Origin install failed' | tail -n 1)"
+    if [ -n "${failure}" ]; then
+      record "12) uBO install" FAIL "${failure}"
+      break
+    fi
+    line="$(ublock_log | grep 'uBlock Origin installed, version' | tail -n 1)"
+    [ -n "${line}" ] && break
+    sleep 2
+  done
+  if [ -z "${failure}" ]; then
+    if [ -n "${line}" ]; then
+      took="$(printf '%s' "${line}" | grep -oE 'took [0-9]+ ms' | tail -n 1)"
+      record "12) uBO install" PASS "$(printf '%s' "${line}" | sed -E 's/^.*BrowserStore: *//'); ${took:-timing unavailable}"
+    else
+      record "12) uBO install" FAIL "no 'uBlock Origin installed, version' line within 120s"
+    fi
+  fi
+
+  go_section Site > /dev/null 2>&1 || true
+  sleep 2
+  local dashboard=0
+  if tap_node "text:Browser menu" && tap_node "tag:browser_menu_ublock || text:uBlock Origin"; then
+    local dend=$((SECONDS + 60))
+    while [ "${SECONDS}" -lt "${dend}" ]; do
+      if ui_has "contains:(Filter lists|My filters|Dashboard)"; then
+        dashboard=1
+        break
+      fi
+      sleep 2
+    done
+  fi
+  shot 12a-ubo-dashboard
+  if [ "${dashboard}" -eq 1 ]; then
+    record "12a) uBO dashboard" PASS "dashboard content visible (Filter lists / My filters / Dashboard)"
+  else
+    record "12a) uBO dashboard" FAIL "dashboard content not visible after Site menu > uBlock Origin (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-180))"
+  fi
+
+  local filters=0
+  if [ "${dashboard}" -eq 1 ] && tap_node "text:Filter lists"; then
+    sleep 2
+    dump_ui > /dev/null || true
+    find_node "contains:(My filters|Filter lists|Update|purge)" > /dev/null && filters=1
+    log "uBO filter-list counts: $(text_lines | grep -Ei '[0-9][0-9,.]* (filters?|rules?|entries)|[0-9]+ lists?' | head -n 12 | tr '\n' ';' | cut -c1-240)"
+  fi
+  shot 12b-ubo-filter-lists
+  if [ "${filters}" -eq 1 ]; then
+    record "12b) uBO filter lists" PASS "Filter lists page reached; visible counts logged when exposed"
+  else
+    record "12b) uBO filter lists" WARN "Filter lists page/counts not reachable by accessibility text (best effort)"
+  fi
+  if ! tap_node "text:Close tab && in:browser_tab_selected"; then
+    record "12c) uBO tab close" WARN "selected dashboard tab close control not found"
+    ash input keyevent KEYCODE_BACK
+    sleep 2
+  fi
+}
+
+settings_root_visible() {
+  find_node "text:Settings" > /dev/null \
+    && ! find_node "id:search_bar" > /dev/null \
+    && find_node "text:Downloads && in:header_fragment || text:Downloads && in:recycler_view && notin:sliding_pane_detail_container" > /dev/null
+}
+
+settings_nav_selected() { find_node "tag:shell_nav_settings && selected:true" > /dev/null; }
+
+settings_open_check() {
+  local label="$1" name="$2"
+  sleep 2
+  dump_ui_hard > /dev/null || true
+  shot "${name}"
+  if settings_root_visible && settings_nav_selected; then
+    record "${label}" PASS "Settings root visible; Settings navigation item selected"
+    return 0
+  fi
+  record "${label}" FAIL "Settings root/highlight not confirmed (texts: $(text_lines | head -n 10 | tr '\n' ';' | cut -c1-180))"
+  return 1
+}
+
+step_settings_entrypoints() {
+  ensure_app "13) Settings entries" || { record "13) Settings entries" FAIL "app not healthy"; return 1; }
+
+  go_section Site > /dev/null 2>&1 || true
+  sleep 2
+  if tap_node "tag:browser_settings_button"; then
+    settings_open_check "13a) Site toolbar gear" 13a-gear-site || true
+  else
+    shot 13a-gear-site
+    record "13a) Site toolbar gear" FAIL "browser_settings_button not found"
+  fi
+
+  go_section Site > /dev/null 2>&1 || true
+  sleep 2
+  if tap_node "text:Browser menu" && tap_node "tag:browser_menu_settings"; then
+    settings_open_check "13b) Site menu Settings" 13b-site-menu-settings || true
+  else
+    shot 13b-site-menu-settings
+    record "13b) Site menu Settings" FAIL "Site overflow or browser_menu_settings not found"
+  fi
+
+  go_section Library > /dev/null 2>&1 || true
+  sleep 2
+  if tap_node "tag:library_settings_button"; then
+    settings_open_check "13c) Library gear" 13c-gear-library || true
+  else
+    shot 13c-gear-library
+    record "13c) Library gear" FAIL "library_settings_button not found"
+  fi
+
+  go_section Downloads > /dev/null 2>&1 || true
+  sleep 2
+  if tap_node "id:settings_menu || text:Settings && in:search_bar"; then
+    settings_open_check "13d) Downloads gear" 13d-gear-downloads || true
+  else
+    shot 13d-gear-downloads
+    record "13d) Downloads gear" FAIL "settings_menu not found with the Downloads list empty or populated"
+  fi
+
+  local spec tab name marker selected ok
+  for spec in \
+    "Site|13e-nav-site|tag:browser_address_bar" \
+    "Downloads|13f-nav-downloads|id:search_bar" \
+    "Library|13g-nav-library|tag:library_settings_button" \
+    "Settings|13h-nav-settings|text:Downloads && in:header_fragment"; do
+    IFS='|' read -r tab name marker <<< "${spec}"
+    go_section "${tab}" > /dev/null 2>&1 || true
+    sleep 2
+    dump_ui_hard > /dev/null || true
+    shot "${name}"
+    selected="tag:shell_nav_$(printf '%s' "${tab}" | tr '[:upper:]' '[:lower:]') && selected:true"
+    ok=1
+    find_node "${selected}" > /dev/null || ok=0
+    if [ "${tab}" = "Settings" ]; then
+      settings_root_visible > /dev/null || ok=0
+    else
+      find_node "${marker}" > /dev/null || ok=0
+    fi
+    if [ "${ok}" -eq 1 ]; then
+      record "${name}" PASS "${tab} content visible and its navigation item selected"
+    else
+      record "${name}" FAIL "${tab} tap did not show the expected content/selected item"
+    fi
+  done
+
+  set_orientation landscape
+  sleep 2
+  dump_ui_hard > /dev/null || true
+  shot 13i-nav4-landscape
+  local nav_tab bounds missing="" labels
+  labels="$(text_lines)"
+  for nav_tab in site downloads library settings; do
+    if bounds="$(node_bounds "tag:shell_nav_${nav_tab}")"; then
+      log "13i ${nav_tab} nav bounds=${bounds}"
+    else
+      missing="${missing}${missing:+, }${nav_tab}"
+    fi
+  done
+  local title
+  for title in Site Downloads Library Settings; do
+    printf '%s\n' "${labels}" | grep -Fxq "${title}" || missing="${missing}${missing:+, }${title} label"
+  done
+  if [ -z "${missing}" ]; then
+    record "13i) four-nav landscape" PASS "all four item ids and untruncated labels present; bounds logged"
+  else
+    record "13i) four-nav landscape" FAIL "missing: ${missing}"
+  fi
+  set_orientation natural
+  sleep 2
+}
+
+short_open_settings_section() {
+  local title="$1" q="text:${title} && in:header_fragment || text:${title} && in:recycler_view && notin:sliding_pane_detail_container"
+  go_section Settings > /dev/null 2>&1 || return 1
+  sleep 2
+  tap_node "${q}" && return 0
+  local b x1 y1 x2 y2
+  if b="$(node_bounds id:header_fragment)"; then
+    read -r x1 y1 x2 y2 <<< "${b}"
+    ash input swipe $(((x1 + x2) / 2)) $((y1 + (y2 - y1) * 3 / 4)) \
+      $(((x1 + x2) / 2)) $((y1 + (y2 - y1) / 4)) 400
+    sleep 1
+  fi
+  tap_node "${q}"
+}
+
+check_short_settings_pages() {
+  go_section Settings > /dev/null 2>&1 || true
+  sleep 2
+  dump_ui_hard > /dev/null || true
+  shot 09-settings
+  if settings_root_visible && settings_nav_selected; then
+    record "09) Settings root" PASS "read-only root shot; all entry points use the Settings tab"
+  else
+    record "09) Settings root" FAIL "Settings root not visible"
+  fi
+
+  local ok=1
+  if short_open_settings_section "Site browser"; then
+    sleep 2
+    dump_ui_hard > /dev/null || true
+  else
+    ok=0
+  fi
+  shot 09d-settings-sitebrowser
+  find_node "text:Home page && notin:header_fragment" > /dev/null || ok=0
+  find_node "contains:Active, version && notin:header_fragment" > /dev/null || ok=0
+  settings_nav_selected || ok=0
+  if [ "${ok}" -eq 1 ]; then
+    record "09d) Site browser + uBO" PASS "uBO row reports Active with its version; Settings tab selected"
+  else
+    record "09d) Site browser + uBO" FAIL "Home page / Active uBO summary / Settings highlight missing (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-180))"
+  fi
+
+  ok=1
+  if short_open_settings_section "Appearance"; then
+    sleep 2
+    dump_ui_hard > /dev/null || true
+  else
+    ok=0
+  fi
+  shot 09e-settings-appearance
+  find_node "text:Theme && notin:header_fragment" > /dev/null || ok=0
+  settings_nav_selected || ok=0
+  if [ "${ok}" -eq 1 ]; then
+    record "09e) Appearance" PASS "Appearance page is read-only and Settings stays selected"
+  else
+    record "09e) Appearance" FAIL "Appearance page or Settings highlight not confirmed"
+  fi
+  go_section Settings > /dev/null 2>&1 || true
+}
+
+step_ubo
+step_settings_entrypoints
+if [ "${SMOKE_MODE}" = "short" ]; then
+  log "short mode: torrent, player, library-file, magnet, site-profile and Tor steps skipped"
+  check_short_settings_pages
+fi
 
 finish

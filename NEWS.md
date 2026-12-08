@@ -1,3 +1,7 @@
+### BitMellis 1.0.1 (2026-12-08)
+
+- Fixed bundled uBlock Origin loading, added a fourth Settings navigation tab and Settings gear buttons throughout the shell.
+
 ### BitMellis 1.0.0 (2026-12-08)
 
 - New name BitMellis, honeycomb icon and a very dark honey theme.

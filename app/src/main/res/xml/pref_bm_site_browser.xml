@@ -18,7 +18,6 @@
         android:icon="@drawable/ic_bm_shield_24px"
         android:key="@string/pref_key_site_ublock"
         android:persistent="false"
-        android:selectable="false"
         android:summary="@string/pref_site_ublock_summary"
         android:title="@string/pref_site_ublock_title"
         app:singleLineTitle="false" />

@@ -1,0 +1,5 @@
+BitMellis 1.0.1
+- Fixed uBlock Origin loading in release builds; its state and retry are now visible
+- Added a Settings navigation tab on phones and tablets
+- Added Settings gears on Site, Library and Downloads, plus a Site menu item
+- Every settings page now highlights the Settings tab

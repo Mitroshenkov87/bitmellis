@@ -9,6 +9,14 @@ on:
         description: Seconds to wait for the first downloaded bytes
         required: false
         default: '180'
+      smoke-mode:
+        description: Smoke test mode
+        required: false
+        default: full
+        type: choice
+        options:
+          - full
+          - short
 
 permissions:
   contents: read
@@ -32,6 +40,9 @@ jobs:
         with:
           abi: x86_64
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Check bundled uBlock Origin assets
+        run: bash .github/scripts/check-ublock-assets.sh --apk "${{ steps.build.outputs.apk-path }}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
@@ -57,6 +68,7 @@ jobs:
       OUT_DIR: emulator-out/${{ matrix.profile }}
       DOWNLOAD_WAIT: ${{ inputs.download-wait || '180' }}
       PLAY_WAIT: '60'
+      SMOKE_MODE: ${{ inputs.smoke-mode || 'full' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
