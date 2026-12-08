@@ -67,11 +67,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.mozilla.geckoview.GeckoView
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import org.proninyaroslav.libretorrent.ui.shell.sites.PresetSuggestions
+import org.proninyaroslav.libretorrent.ui.shell.sites.SiteIconImage
+import org.proninyaroslav.libretorrent.ui.shell.sites.SiteProfiles
 import com.mitroshenkov.bitmellis.R
 
-/** Site section: tab strip, navigation toolbar with address bar, and the GeckoView. */
+/**
+ * Site section: tab strip (with the "Sites" button), navigation toolbar with
+ * the active site's icon and the address bar (preset suggestions while
+ * typing), and the GeckoView. [onOpenSites] opens the Sites screen.
+ */
 @Composable
-fun BrowserScreen() {
+fun BrowserScreen(onOpenSites: () -> Unit = {}) {
     val context = LocalContext.current
     var showHomePageDialog by remember { mutableStateOf(false) }
 
@@ -85,7 +96,7 @@ fun BrowserScreen() {
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
             )
     ) {
-        TabStrip()
+        TabStrip(onOpenSites = onOpenSites)
         BrowserToolbar(onHomePageSettings = { showHomePageDialog = true })
         GeckoContainer(modifier = Modifier.fillMaxSize().weight(1f))
     }
@@ -106,10 +117,25 @@ fun BrowserScreen() {
 }
 
 @Composable
-private fun TabStrip() {
+private fun TabStrip(onOpenSites: () -> Unit) {
     val context = LocalContext.current
-    LazyRow(
+    Row(
         modifier = Modifier.fillMaxWidth().height(TabStripHeight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+    // Site profiles (fix14): opens the Sites screen; tinted with the accent.
+    IconButton(
+        onClick = onOpenSites,
+        modifier = Modifier.padding(start = ToolbarHorizontalPadding).testTag("browser_sites_button")
+    ) {
+        Icon(
+            Icons.Filled.GridView,
+            contentDescription = stringResource(R.string.sites_open),
+            tint = MaterialTheme.colorScheme.primary
+        )
+    }
+    LazyRow(
+        modifier = Modifier.weight(1f).height(TabStripHeight),
         contentPadding = PaddingValues(horizontal = ToolbarHorizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -157,12 +183,17 @@ private fun TabStrip() {
             }
         }
     }
+    }
 }
 
 @Composable
 private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
     val context = LocalContext.current
     val tab = BrowserStore.currentTab
+    val focusManager = LocalFocusManager.current
+    // Text typed into the address bar (null = not typing): preset suggestions.
+    var typed by remember { mutableStateOf<String?>(null) }
+    val activeProfile = SiteProfiles.activeProfile()
     Column {
         // Fixed height: the 48dp icon buttons and the 48dp address field share
         // one vertical centre in every orientation / size class.
@@ -191,7 +222,23 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
                     contentDescription = stringResource(R.string.shell_browser_forward)
                 )
             }
-            AddressBar(tab, modifier = Modifier.weight(1f))
+            if (activeProfile != null) {
+                // Active site profile: its icon in an accent frame.
+                SiteIconImage(
+                    profile = activeProfile,
+                    size = 30.dp,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
+                        .semantics { contentDescription = context.getString(R.string.sites_site_icon) }
+                        .testTag("browser_site_icon")
+                )
+            }
+            AddressBar(
+                tab,
+                onTyping = { typed = it },
+                modifier = Modifier.weight(1f)
+            )
             IconButton(onClick = { tab?.session?.reload() }) {
                 Icon(
                     Icons.Filled.Refresh,
@@ -234,6 +281,19 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
                 }
             }
         }
+        typed?.let { q ->
+            PresetSuggestions(
+                query = q,
+                onPick = { p ->
+                    typed = null
+                    focusManager.clearFocus()
+                    tab?.session?.loadUri(p.homeUrl)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+        }
         if (tab?.loading == true) {
             LinearProgressIndicator(
                 progress = { tab.progress / 100f },
@@ -249,7 +309,11 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
  * for how non-URL text becomes a DuckDuckGo search.
  */
 @Composable
-private fun AddressBar(tab: BrowserTab?, modifier: Modifier = Modifier) {
+private fun AddressBar(
+    tab: BrowserTab?,
+    onTyping: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val focusManager = LocalFocusManager.current
     var text by remember { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
@@ -264,11 +328,17 @@ private fun AddressBar(tab: BrowserTab?, modifier: Modifier = Modifier) {
     // the 48dp toolbar buttons. This is a 48dp pill with the same centre.
     BasicTextField(
         value = text,
-        onValueChange = { text = it },
+        onValueChange = {
+            text = it
+            onTyping(it.takeIf { focused && it != pageUrl })
+        },
         modifier = modifier
             .padding(horizontal = 4.dp)
             .height(48.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused) onTyping(null)
+            }
             .testTag("browser_address_bar"),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = textColor),
@@ -302,6 +372,7 @@ private fun AddressBar(tab: BrowserTab?, modifier: Modifier = Modifier) {
         ),
         keyboardActions = KeyboardActions(
             onGo = {
+                onTyping(null)
                 BrowserStore.normalizeAddress(text)?.let { tab?.session?.loadUri(it) }
                 focusManager.clearFocus()
             }

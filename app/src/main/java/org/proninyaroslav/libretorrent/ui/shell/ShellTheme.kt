@@ -9,7 +9,11 @@
 
 package org.proninyaroslav.libretorrent.ui.shell
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.lerp
+import org.proninyaroslav.libretorrent.ui.shell.sites.SiteProfiles
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -58,8 +62,29 @@ val BitMellisDarkColors = darkColorScheme(
     surfaceDim = Color(0xFF0D0B08),
 )
 
-/** BitMellis shell UI: Material 3, always the dark honey scheme. */
+/**
+ * BitMellis shell UI: Material 3, always the dark honey scheme. An active
+ * site profile with an accent (fix14) only swaps the accent roles (primary
+ * and its container); backgrounds and surfaces stay the dark honey base.
+ * No profile / no accent = exactly [BitMellisDarkColors].
+ */
 @Composable
 fun BitMellisTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = BitMellisDarkColors, content = content)
+    val accent = SiteProfiles.appliedAccent
+    val scheme = remember(accent) {
+        if (accent == null) BitMellisDarkColors else accentScheme(accent)
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}
+
+/** [BitMellisDarkColors] with [accent] (already readable on dark) as primary. */
+fun accentScheme(accent: Color): ColorScheme {
+    val bg = BitMellisDarkColors.background
+    return BitMellisDarkColors.copy(
+        primary = accent,
+        onPrimary = Color(0xFF1A1205),
+        primaryContainer = lerp(bg, accent, 0.35f),
+        onPrimaryContainer = lerp(accent, Color.White, 0.6f),
+        inversePrimary = lerp(accent, Color.Black, 0.4f),
+    )
 }

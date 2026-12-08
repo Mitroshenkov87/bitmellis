@@ -119,7 +119,7 @@ public class SettingsFragment extends AbstractListDetailFragment {
         var navController = getDetailPaneNavHostFragment().getNavController();
         var slidingPaneLayout = getSlidingPaneLayout();
 
-        // BitMellis (fix13): six top-level sections; the stock screens are
+        // BitMellis (fix13/fix14): seven top-level sections (Sites added in fix14); the stock screens are
         // sub-screens of Advanced (AdvancedSettingsFragment).
         int action;
         if (key.equals(getString(R.string.pref_key_downloads_settings))) {
@@ -130,6 +130,8 @@ public class SettingsFragment extends AbstractListDetailFragment {
             action = R.id.action_player_settings;
         } else if (key.equals(getString(R.string.pref_key_site_browser_settings))) {
             action = R.id.action_site_browser_settings;
+        } else if (key.equals(getString(R.string.pref_key_sites_settings))) {
+            action = R.id.action_sites_settings;
         } else if (key.equals(getString(R.string.pref_key_appearance_settings))) {
             action = R.id.action_theme_settings;
         } else if (key.equals(getString(R.string.pref_key_advanced_settings))) {

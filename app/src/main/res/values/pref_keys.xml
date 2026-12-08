@@ -157,6 +157,7 @@
     <string name="pref_key_bm_network_settings" translatable="false">pref_key_bm_network_settings</string>
     <string name="pref_key_player_settings" translatable="false">pref_key_player_settings</string>
     <string name="pref_key_site_browser_settings" translatable="false">pref_key_site_browser_settings</string>
+    <string name="pref_key_sites_settings" translatable="false">pref_key_sites_settings</string>
     <string name="pref_key_advanced_settings" translatable="false">pref_key_advanced_settings</string>
     <string name="pref_key_seed_ratio_limit" translatable="false">pref_key_seed_ratio_limit</string>
     <string name="pref_key_seed_time_limit" translatable="false">pref_key_seed_time_limit</string>

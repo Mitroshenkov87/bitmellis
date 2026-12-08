@@ -19,6 +19,9 @@
         android:id="@+id/action_site_browser_settings"
         app:destination="@id/siteBrowserSettingsFragment" />
     <action
+        android:id="@+id/action_sites_settings"
+        app:destination="@id/sitesSettingsFragment" />
+    <action
         android:id="@+id/action_theme_settings"
         app:destination="@id/themeSettingsFragment" />
     <action
@@ -41,6 +44,10 @@
         android:id="@+id/siteBrowserSettingsFragment"
         android:name="org.proninyaroslav.libretorrent.ui.settings.pages.SiteBrowserSettingsFragment"
         android:label="SiteBrowserSettingsFragment" />
+    <fragment
+        android:id="@+id/sitesSettingsFragment"
+        android:name="org.proninyaroslav.libretorrent.ui.settings.pages.SitesSettingsFragment"
+        android:label="SitesSettingsFragment" />
     <fragment
         android:id="@+id/themeSettingsFragment"
         android:name="org.proninyaroslav.libretorrent.ui.settings.pages.ThemeSettingsFragment"

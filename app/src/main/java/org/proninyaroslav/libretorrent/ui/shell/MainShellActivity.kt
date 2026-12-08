@@ -63,6 +63,11 @@ import org.proninyaroslav.libretorrent.ui.NavBarFragment
 import org.proninyaroslav.libretorrent.ui.shell.player.MiniPlayerBar
 import org.proninyaroslav.libretorrent.ui.shell.player.PlayerController
 import org.proninyaroslav.libretorrent.ui.shell.player.PlayerOverlay
+import org.proninyaroslav.libretorrent.ui.shell.sites.ACTION_OPEN_SITE
+import org.proninyaroslav.libretorrent.ui.shell.sites.EXTRA_PROFILE_ID
+import org.proninyaroslav.libretorrent.ui.shell.sites.SiteProfiles
+import org.proninyaroslav.libretorrent.ui.shell.sites.SitesScreen
+import androidx.activity.compose.BackHandler
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,6 +102,8 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     // True while a torrent-flow intent is being handled: the first-run
     // home-page dialog must not cover the add-torrent screen.
     private val torrentIntentActive = mutableStateOf(false)
+    // Sites screen over the Site tab (fix14), opened by the "Sites" button.
+    private val sitesOpen = mutableStateOf(false)
 
     override fun getContentViewLayout(): Int = R.layout.activity_main_shell
 
@@ -118,7 +125,17 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val launchIntent = intent
-        if (isImplicitTorrentIntent(launchIntent) && (savedInstanceState != null ||
+        // Pinned site shortcut (fix14): handled once (not again on rotation /
+        // relaunch from recents, which re-deliver the launch intent).
+        var shortcutProfile: String? = null
+        if (launchIntent?.action == ACTION_OPEN_SITE) {
+            if (savedInstanceState == null &&
+                (launchIntent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
+            ) {
+                shortcutProfile = launchIntent.getStringExtra(EXTRA_PROFILE_ID)
+            }
+            intent = Intent(Intent.ACTION_MAIN)
+        } else if (isImplicitTorrentIntent(launchIntent) && (savedInstanceState != null ||
                     (launchIntent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)
         ) {
             // Re-creation (rotation, process restore) or relaunch from recents
@@ -134,7 +151,21 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         if (isFinishing) return
 
         BrowserStore.actionHandler = this
+        SiteProfiles.ensureLoaded(applicationContext)
+        if (shortcutProfile != null && SiteProfiles.find(shortcutProfile) != null &&
+            SiteProfiles.activeId != shortcutProfile
+        ) {
+            // Activate before the first tab exists, so it opens the profile's home.
+            Log.i(SiteProfiles.TAG, "shortcut: profile_id=$shortcutProfile")
+            if (BrowserStore.tabs.isEmpty()) {
+                BrowserStore.ensureTab(applicationContext)
+            }
+            SiteProfiles.activate(applicationContext, shortcutProfile)
+        } else if (shortcutProfile != null) {
+            Log.i(SiteProfiles.TAG, "shortcut: profile_id=$shortcutProfile (already active or unknown)")
+        }
         BrowserStore.ensureTab(applicationContext)
+        sitesOpen.value = savedInstanceState?.getBoolean(KEY_SITES_OPEN) == true
 
         val contentHost = findViewById<View>(R.id.shell_content_host)
         navHostContainer = findViewById(R.id.nav_host_fragment)
@@ -178,7 +209,9 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                     selected = tab.value,
                     onSelect = ::selectShellTab,
                     contentHolder = contentHolder,
-                    onPlay = ::onLibraryPlay
+                    onPlay = ::onLibraryPlay,
+                    sitesOpen = sitesOpen.value,
+                    onSites = { open -> sitesOpen.value = open }
                 )
                 FirstRunHomePageDialog(suppressed = torrentIntentActive.value)
             }
@@ -241,6 +274,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_TORRENT_INTENT_ACTIVE, torrentIntentActive.value)
+        outState.putBoolean(KEY_SITES_OPEN, sitesOpen.value)
     }
 
     override fun onBackPressedIntercept(): Boolean {
@@ -248,10 +282,29 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
             PlayerController.minimise()
             return true
         }
+        if (currentTab() == ShellTab.SITE && sitesOpen.value) {
+            sitesOpen.value = false
+            return true
+        }
         return currentTab() == ShellTab.SITE && BrowserStore.goBack()
     }
 
     override fun onNewIntent(intent: Intent) {
+        if (intent.action == ACTION_OPEN_SITE) {
+            // Pinned site shortcut while the app runs: Site tab, that profile.
+            val id = intent.getStringExtra(EXTRA_PROFILE_ID)
+            Log.i(SiteProfiles.TAG, "shortcut (running): profile_id=$id")
+            if (PlayerController.hasMedia && PlayerController.isExpanded) {
+                PlayerController.minimise()
+            }
+            sitesOpen.value = false
+            selectShellTab(ShellTab.SITE)
+            if (id != null && SiteProfiles.find(id) != null) {
+                SiteProfiles.activate(applicationContext, id)
+            }
+            setIntent(Intent(Intent.ACTION_MAIN))
+            return
+        }
         val torrentFlow = isTorrentFlowIntent(intent)
         Log.i(INTENT_TAG, "MainShellActivity.onNewIntent: action=${intent.action} " +
                 "data=${intent.data?.scheme} type=${intent.type} torrentFlow=$torrentFlow")
@@ -390,6 +443,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         private const val TAG = "MainShellActivity"
         private const val INTENT_TAG = MainActivity.INTENT_TAG
         private const val KEY_TORRENT_INTENT_ACTIVE = "bitmellis_torrent_intent_active"
+        private const val KEY_SITES_OPEN = "bitmellis_sites_open"
     }
 }
 
@@ -405,7 +459,9 @@ private fun ShellScaffold(
     selected: ShellTab,
     onSelect: (ShellTab) -> Unit,
     contentHolder: FrameLayout,
-    onPlay: (LibraryFile) -> Unit
+    onPlay: (LibraryFile) -> Unit,
+    sitesOpen: Boolean,
+    onSites: (Boolean) -> Unit
 ) {
     // Honey selection: solid honey indicator with a dark icon, honey label.
     val cs = MaterialTheme.colorScheme
@@ -466,7 +522,18 @@ private fun ShellScaffold(
                     modifier = Modifier.fillMaxSize()
                 )
                 when (selected) {
-                    ShellTab.SITE -> BrowserScreen()
+                    ShellTab.SITE -> if (sitesOpen) {
+                        // Sites screen in place of the browser (the GeckoView
+                        // session is re-attached on return, like a tab switch).
+                        BackHandler { onSites(false) }
+                        SitesScreen(
+                            inShell = true,
+                            onClose = { onSites(false) },
+                            onActivated = { onSites(false) }
+                        )
+                    } else {
+                        BrowserScreen(onOpenSites = { onSites(true) })
+                    }
                     ShellTab.LIBRARY -> LibraryScreen(onPlay = onPlay)
                     // The Downloads section is the View-based nav host below.
                     ShellTab.DOWNLOADS -> Unit

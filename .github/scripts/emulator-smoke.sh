@@ -49,6 +49,17 @@
 #      "f) settings sections": each section opens and returns -> 09a..09f
 #      f2) Settings > Downloads: 'Download folder' chooser + .nomedia switch,
 #      chooser dialog opened (then cancelled) -> 09-storage-settings
+#   s) site profiles: s1 Settings > Sites + the Site tab's "Sites" button list
+#      the presets (Internet Archive, Academic Torrents, Linuxtracker,
+#      etree.org) -> 10-sites, 10b-sites-from-tab; s2 Add site
+#      https://fosstorrents.com -> Fetch (title FOSS, icon not fallback,
+#      theme #5443b8 in logcat "SiteProfiles: fetch:"), one retry, then
+#      fallback https://webtorrent.io/free-torrents -> 10c-add-site, Save;
+#      s3 switch -> Site tab loads the host, "accent: raw=#5443b8", site
+#      icon -> 10d-site-reskinned, Edit site -> 10e-edit-site (Back),
+#      10f-sites-landscape; s4 Delete + confirm "Delete" -> row gone,
+#      default profile active -> 10g-sites-after-delete; back to the list.
+#      Whole step bounded (> 180 s = FAIL).
 #   h) wait for completion, Library lists the file, play it from there
 #                                -> 05b-library, 05d-library-playing
 #   i) BitTorrent v2: a synthetic v2-only (urn:btmh) and a hybrid (btih+btmh)
@@ -2294,6 +2305,11 @@ check_settings_reachable() {
     if ! find_node "$(settings_header_q "${name}")" > /dev/null; then
       settings_scroll_list up || true
       dump_ui_hard > /dev/null || true
+      # Seven cards (fix14): the list may already be scrolled past this row.
+      if ! find_node "$(settings_header_q "${name}")" > /dev/null; then
+        settings_scroll_list down || true
+        dump_ui_hard > /dev/null || true
+      fi
     fi
     if ! tap_node_fresh "$(settings_header_q "${name}")"; then
       shot "${sname}"
@@ -2418,6 +2434,385 @@ step_f() {
   fi
 }
 step_f
+
+# ---------------------------------------------------------------------------
+# s) site profiles (fix14): Settings > Sites and the Site tab's "Sites"
+#    button show the same screen (presets as tiles); add a site by URL with
+#    fetched metadata; switch to it (home page + accent); edit screen;
+#    landscape; delete it again (own confirm dialog) -> default look.
+#    Never taps a torrent Delete: the only Delete taps here go through
+#    tap_site_control, which requires the Sites screen / its own confirm
+#    dialog (Compose test tags) and no torrent delete dialog on screen.
+#    Bounded: more than S_BUDGET seconds for the whole step is a FAIL.
+# ---------------------------------------------------------------------------
+SITES_SCREEN_Q='tag:sites_screen'
+SITES_BUTTON_Q='tag:browser_sites_button || text:Sites && notin:header_fragment && notin:sites_screen'
+SITES_PRESETS=("Internet Archive" "Academic Torrents" "Linuxtracker" "etree.org")
+S_BUDGET=180
+S_START=0
+
+s_over() { [ $((SECONDS - S_START)) -ge "${S_BUDGET}" ]; }
+
+# Device clock mark for logcat -T (only lines logged after the mark).
+site_mark() { ash date '+%m-%d %H:%M:%S.000' | tr -d '\r'; }
+# site_log_since <mark>: SiteProfiles lines since the mark.
+site_log_since() {
+  a logcat -d -v brief -T "$1" -s SiteProfiles:I SiteProfiles:W | tr -d '\r' | grep 'SiteProfiles'
+}
+
+# sites_missing_presets: SITES_PRESETS not in the LAST dump (comma list).
+sites_missing_presets() {
+  local p missing=""
+  for p in "${SITES_PRESETS[@]}"; do
+    find_node "contains:${p//./\\.}" > /dev/null || missing="${missing}${missing:+, }${p}"
+  done
+  printf '%s' "${missing}"
+}
+
+# sites_scroll <up|down>: swipe inside the Sites list (LAST dump).
+sites_scroll() {
+  local b x1 y1 x2 y2 x ya yb
+  b="$(node_bounds "tag:sites_list")" || return 1
+  read -r x1 y1 x2 y2 <<< "${b}"
+  x=$(((x1 + x2) / 2)); ya=$((y1 + (y2 - y1) * 3 / 4)); yb=$((y1 + (y2 - y1) / 4))
+  if [ "$1" = "up" ]; then
+    ash input swipe "${x}" "${ya}" "${x}" "${yb}" 400
+  else
+    ash input swipe "${x}" "${yb}" "${x}" "${ya}" 400
+  fi
+  sleep 1
+}
+
+# sites_presets_check: prints the presets still missing after at most one
+# scroll (list scrolled back to the top afterwards).
+sites_presets_check() {
+  local missing still="" p
+  dump_ui_hard > /dev/null || true
+  missing="$(sites_missing_presets)"
+  [ -z "${missing}" ] && return 0
+  sites_scroll up
+  dump_ui_hard > /dev/null || true
+  for p in "${SITES_PRESETS[@]}"; do
+    case ", ${missing}, " in *", ${p}, "*) ;; *) continue ;; esac
+    find_node "contains:${p//./\\.}" > /dev/null || still="${still}${still:+, }${p}"
+  done
+  sites_scroll down; sites_scroll down
+  printf '%s' "${still}"
+}
+
+# tap_site_control <tag>: tap a Sites-screen control by its Compose tag
+# (LAST dump). Allowed only on the Sites screen or its own delete dialog,
+# never while a torrent delete confirmation is shown.
+tap_site_control() {
+  local q="tag:$1" xy x y
+  if grep -Eqi "${DELETE_DIALOG_RE}" "${UI_XML}" 2>/dev/null; then
+    log "SAFETY: torrent delete dialog on screen; not tapping ${q}"
+    cancel_dialog_fresh || ash input keyevent KEYCODE_BACK
+    return 1
+  fi
+  find_node "${SITES_SCREEN_Q} || tag:site_delete_dialog" > /dev/null || return 1
+  xy="$(find_node "${q}")" || return 1
+  read -r x y <<< "${xy}"
+  ash input tap "${x}" "${y}"
+  log "tapped site control '${q}' at ${x},${y}"
+  sleep 1
+}
+
+# open_sites_settings: Settings > Sites (scroll the section list if needed).
+open_sites_settings() {
+  open_settings_top || return 1
+  if ! find_node "$(settings_header_q Sites)" > /dev/null; then
+    settings_scroll_list up || true
+    dump_ui_hard > /dev/null || true
+  fi
+  tap_node_fresh "$(settings_header_q Sites)" || return 1
+  sleep 3
+  dump_ui_hard > /dev/null || true
+  find_node "${SITES_SCREEN_Q}" > /dev/null
+}
+
+# open_sites_tab: Site tab -> "Sites" button (top bar of the browser).
+open_sites_tab() {
+  go_section Site > /dev/null 2>&1 || return 1
+  sleep 2
+  dump_ui_hard > /dev/null || true
+  find_node "${SITES_SCREEN_Q} && notin:sliding_pane_detail_container" > /dev/null && return 0
+  tap_node_fresh "${SITES_BUTTON_Q}" || return 1
+  sleep 2
+  dump_ui_hard > /dev/null || true
+  find_node "${SITES_SCREEN_Q}" > /dev/null
+}
+
+S_FETCH_NOTE=""
+# sites_fetch_try <url> <title-re> <theme|""> <seconds>: in the open Add
+# site dialog, type the URL, start Fetch (Enter, else the Fetch button) and
+# wait for the app's "fetch: url=" / "fetch failed" line. Returns 0 = all
+# checks ok, 1 = fetched but a check failed, 2 = fetch failed / timed out.
+sites_fetch_try() {
+  local url="$1" title_re="$2" theme="$3" t="$4" mark end line="" ok=0
+  S_FETCH_NOTE=""
+  dump_ui_hard > /dev/null || true
+  if ! tap_node_fresh "tag:add_site_url"; then
+    S_FETCH_NOTE="Add site URL field (tag add_site_url) not found"
+    return 2
+  fi
+  ash input keycombination 113 29 || true # Ctrl+A
+  ash input keyevent KEYCODE_DEL
+  mark="$(site_mark)"
+  ash input text "${url}"
+  sleep 1
+  ash input keyevent KEYCODE_ENTER
+  sleep 3
+  if ! site_log_since "${mark}" | grep -q 'fetch start'; then
+    log "s2: Enter did not start a fetch; tapping Fetch"
+    dump_ui_hard > /dev/null || true
+    tap_node_fresh "tag:add_site_fetch || text:Fetch" || true
+  fi
+  end=$((SECONDS + t))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    line="$(site_log_since "${mark}" | grep -E 'fetch: url=|fetch failed' | tail -n 1)"
+    [ -n "${line}" ] && break
+    sleep 2
+  done
+  line="${line#*: }"
+  if [ -z "${line}" ]; then
+    S_FETCH_NOTE="${url}: no fetch result within ${t}s"
+    return 2
+  fi
+  if printf '%s' "${line}" | grep -q 'fetch failed'; then
+    S_FETCH_NOTE="${url}: ${line:0:160}"
+    return 2
+  fi
+  sleep 1
+  dump_ui_hard > /dev/null || true
+  local title_ok=0 icon_ok=0 theme_ok=1
+  if find_node "tag:add_site_fetched_title && contains:${title_re}" > /dev/null \
+    || printf '%s' "${line}" | grep -Eqi "title=.*${title_re}"; then
+    title_ok=1
+  fi
+  if printf '%s' "${line}" | grep -Eq 'icon=(manifest|apple-touch-icon|link-icon|favicon\.ico) '; then
+    icon_ok=1
+  fi
+  if [ -n "${theme}" ] && ! printf '%s' "${line}" | grep -qi "theme=${theme}"; then
+    theme_ok=0
+  fi
+  S_FETCH_NOTE="${line:0:200} [title_ok=${title_ok} icon_ok=${icon_ok} theme_ok=${theme_ok}]"
+  [ "${title_ok}" -eq 1 ] && [ "${icon_ok}" -eq 1 ] && [ "${theme_ok}" -eq 1 ] && ok=1
+  [ "${ok}" -eq 1 ] && return 0
+  return 1
+}
+
+step_s() {
+  S_START=${SECONDS}
+  local s1="" s2="" s3="" s4="" missing note site_url="" site_host="" site_title_re="" site_theme=""
+  local r1=FAIL r2=FAIL r3=FAIL r4=FAIL rc mark
+  if ! ensure_app "s) site profiles"; then
+    for r in "s1) sites presets" "s2) add site fosstorrents" "s3) switch profile" "s4) delete profile"; do
+      record "${r}" FAIL "skipped: app not healthy"
+    done
+    record "s) site profiles" FAIL "skipped: app not healthy"
+    return 1
+  fi
+  close_player > /dev/null 2>&1 || true
+
+  # --- s1: Settings > Sites, then the Site tab's Sites button --------------
+  if open_sites_settings; then
+    missing="$(sites_presets_check)"
+    dump_ui_hard > /dev/null || true
+    shot 10-sites
+    if [ -z "${missing}" ]; then
+      s1="Settings > Sites lists the presets (${SITES_PRESETS[*]})"
+      r1=PASS
+    else
+      s1="Settings > Sites opened, presets missing: ${missing} (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-160))"
+    fi
+  else
+    shot 10-sites
+    s1="Settings > Sites not reached (texts: $(text_lines | head -n 10 | tr '\n' ';' | cut -c1-160))"
+  fi
+  # Settings stays open (hidden) in Downloads; to_torrent_list closes it at the end.
+  if open_sites_tab; then
+    missing="$(sites_presets_check)"
+    dump_ui_hard > /dev/null || true
+    shot 10b-sites-from-tab
+    if [ -n "${missing}" ]; then
+      r1=FAIL; s1="${s1}; from the Site tab: presets missing: ${missing}"
+    else
+      s1="${s1}; same screen from the Site tab's 'Sites' button"
+    fi
+    # Menu items (pickers are never opened in CI).
+    if tap_site_control sites_menu; then
+      sleep 1
+      dump_ui > /dev/null || true
+      local menu_ok=1
+      find_node "text:Import pack" > /dev/null || menu_ok=0
+      find_node "text:Export pack" > /dev/null || menu_ok=0
+      s1="${s1}; menu Import/Export pack $([ "${menu_ok}" -eq 1 ] && echo listed || echo MISSING)"
+      ash input keyevent KEYCODE_BACK; sleep 1
+      dump_ui_hard > /dev/null || true
+      find_node "${SITES_SCREEN_Q}" > /dev/null || open_sites_tab > /dev/null 2>&1 || true
+    fi
+  else
+    shot 10b-sites-from-tab
+    r1=FAIL
+    s1="${s1}; Site tab 'Sites' button (tag browser_sites_button) did not open the Sites screen (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-140))"
+  fi
+  record "s1) sites presets" "${r1}" "${s1}"
+
+  # --- s2: Add site -> fetch metadata -> save ------------------------------
+  dump_ui_hard > /dev/null || true
+  if find_node "${SITES_SCREEN_Q}" > /dev/null && tap_site_control sites_add \
+    && sleep 2 && dump_ui_hard > /dev/null && find_node "tag:add_site_dialog || text:Add site" > /dev/null; then
+    site_url="https://fosstorrents.com"; site_host="fosstorrents.com"; site_title_re="FOSS"; site_theme="#5443b8"
+    sites_fetch_try "${site_url}" "${site_title_re}" "${site_theme}" 25; rc=$?
+    note="fosstorrents: ${S_FETCH_NOTE}"
+    if [ "${rc}" -eq 2 ] && ! s_over; then
+      log "s2: fosstorrents fetch failed (${S_FETCH_NOTE}); retrying once"
+      sites_fetch_try "${site_url}" "${site_title_re}" "${site_theme}" 20; rc=$?
+      note="${note}; retry: ${S_FETCH_NOTE}"
+    fi
+    if [ "${rc}" -eq 2 ] && ! s_over; then
+      log "s2: fosstorrents unreachable; falling back to webtorrent.io/free-torrents"
+      site_url="https://webtorrent.io/free-torrents"; site_host="webtorrent.io"; site_title_re="WebTorrent"; site_theme=""
+      sites_fetch_try "${site_url}" "${site_title_re}" "" 20; rc=$?
+      note="${note}; FALLBACK webtorrent.io: ${S_FETCH_NOTE}"
+    fi
+    shot 10c-add-site
+    dump_ui_hard > /dev/null || true
+    if tap_node_fresh "tag:add_site_save || text:Save"; then
+      sleep 2
+      dump_ui_hard > /dev/null || true
+    fi
+    if find_node "tag:site_row || tag:site_row_active" > /dev/null; then
+      if [ "${rc}" -eq 0 ]; then
+        r2=PASS
+        s2="site used: ${site_host}; saved, listed under Your sites; ${note}"
+      else
+        s2="site used: ${site_host}; saved but metadata incomplete; ${note}"
+      fi
+    else
+      s2="site used: ${site_host}; after Save no own site row (tag site_row) listed; ${note}"
+      find_node "tag:add_site_dialog" > /dev/null && { ash input keyevent KEYCODE_BACK; sleep 1; }
+    fi
+  else
+    shot 10c-add-site
+    s2="Add site dialog not opened (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-140))"
+  fi
+  record "s2) add site fosstorrents" "${r2}" "${s2}"
+
+  # --- s3: switch, reskin, edit screen, landscape --------------------------
+  dump_ui_hard > /dev/null || true
+  if [ -n "${site_host}" ] && ! s_over && find_node "tag:site_row || tag:site_row_active" > /dev/null; then
+    mark="$(site_mark)"
+    tap_site_control site_row || tap_site_control site_row_active || true
+    local end=$((SECONDS + 30)) loaded=0 accent_ok=1 icon_ok=0 host_re="${site_host//./\\.}"
+    while [ "${SECONDS}" -lt "${end}" ]; do
+      if dump_ui_hard > /dev/null && ! find_node "${SITES_SCREEN_Q}" > /dev/null \
+        && find_node "tag:browser_address_bar && contains:${host_re} || contains:${host_re}" > /dev/null; then
+        loaded=1; break
+      fi
+      sleep 2
+    done
+    find_node "text:Site icon || tag:browser_site_icon" > /dev/null && icon_ok=1
+    if [ -n "${site_theme}" ]; then
+      site_log_since "${mark}" | grep -qi "accent: raw=${site_theme}" || accent_ok=0
+    fi
+    shot 10d-site-reskinned
+    s3="home ${site_host} loaded=${loaded}, site icon=${icon_ok}, accent log=$([ -n "${site_theme}" ] && echo "${accent_ok}" || echo 'n/a (no theme-color)') ($(site_log_since "${mark}" | grep -m1 'accent:' | sed 's/.*accent:/accent:/' | cut -c1-80))"
+    # Edit screen (never saved).
+    local edit_ok=0
+    if open_sites_tab && tap_site_control site_edit && sleep 2 && dump_ui_hard > /dev/null; then
+      if find_node "text:Edit site" > /dev/null && find_node "tag:edit_site_name" > /dev/null \
+        && find_node "tag:edit_site_url" > /dev/null; then
+        edit_ok=1
+      fi
+      shot 10e-edit-site
+      ash input keyevent KEYCODE_BACK; sleep 2
+      dump_ui_hard > /dev/null || true
+      if find_node "tag:edit_site_dialog" > /dev/null; then
+        ash input keyevent KEYCODE_BACK; sleep 2; dump_ui_hard > /dev/null || true
+      fi
+    else
+      shot 10e-edit-site
+    fi
+    find_node "text:Add to home screen || tag:site_pin" > /dev/null && s3="${s3}; 'Add to home screen' listed"
+    s3="${s3}; Edit site screen=${edit_ok}"
+    # Landscape Sites screen, then natural rotation.
+    find_node "${SITES_SCREEN_Q}" > /dev/null || open_sites_tab > /dev/null 2>&1 || true
+    set_orientation landscape
+    sleep 2
+    local land_ok=0
+    dump_ui_hard > /dev/null && find_node "${SITES_SCREEN_Q}" > /dev/null && land_ok=1
+    shot 10f-sites-landscape
+    set_orientation natural
+    sleep 2
+    s3="${s3}; landscape Sites screen=${land_ok}"
+    if [ "${loaded}" -eq 1 ] && [ "${accent_ok}" -eq 1 ] && [ "${icon_ok}" -eq 1 ] \
+      && [ "${edit_ok}" -eq 1 ] && [ "${land_ok}" -eq 1 ]; then
+      r3=PASS
+    fi
+  else
+    s3="skipped: no own site to switch to$(s_over && echo " (time budget ${S_BUDGET}s used up)")"
+  fi
+  record "s3) switch profile" "${r3}" "${s3}"
+
+  # --- s4: delete the profile -> default look/home -------------------------
+  dump_ui_hard > /dev/null || true
+  find_node "${SITES_SCREEN_Q}" > /dev/null || open_sites_tab > /dev/null 2>&1 || true
+  dump_ui_hard > /dev/null || true
+  if find_node "tag:site_delete" > /dev/null; then
+    mark="$(site_mark)"
+    if tap_site_control site_delete && sleep 2 && dump_ui_hard > /dev/null \
+      && find_node "tag:site_delete_dialog || text:Delete site\\?" > /dev/null \
+      && tap_site_control site_delete_confirm; then
+      sleep 3
+      dump_ui_hard > /dev/null || true
+      local gone=0 def=0
+      if ! find_node "tag:site_row || tag:site_row_active" > /dev/null; then gone=1; fi
+      if find_node "tag:site_default_row_active" > /dev/null \
+        || site_log_since "${mark}" | grep -q 'switch: id=default'; then
+        def=1
+      fi
+      if [ "${def}" -eq 0 ] && find_node "tag:site_default_row" > /dev/null; then
+        tap_site_control site_default_row || true
+        sleep 2
+        note=" (switched back to the default profile by hand)"
+      else
+        note=""
+      fi
+      if [ "${gone}" -eq 1 ] && [ "${def}" -eq 1 ]; then
+        r4=PASS
+        s4="profile deleted (confirm 'Delete'), gone from Your sites, default profile active again ($(site_log_since "${mark}" | grep -m1 -E 'accent:' | sed 's/.*accent:/accent:/' | cut -c1-60))"
+      else
+        s4="after delete: row gone=${gone}, default active=${def}${note}"
+      fi
+    else
+      s4="Delete or its confirm dialog (tag site_delete_confirm) not reachable (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-140))"
+      dump_ui > /dev/null && find_node "tag:site_delete_dialog" > /dev/null && tap_site_control site_delete_cancel
+    fi
+  else
+    s4="no own site with a Delete button (tag site_delete) on the Sites screen"
+    dump_ui_hard > /dev/null && find_node "tag:site_default_row" > /dev/null \
+      && tap_site_control site_default_row || true
+  fi
+  shot 10g-sites-after-delete
+  record "s4) delete profile" "${r4}" "${s4}"
+
+  # Leave: Sites screen closed, torrent list, natural rotation.
+  dump_ui_hard > /dev/null || true
+  find_node "tag:sites_back" > /dev/null && tap_site_control sites_back
+  to_torrent_list > /dev/null 2>&1 || true
+
+  local took=$((SECONDS - S_START))
+  if [ "${took}" -gt "${S_BUDGET}" ]; then
+    record "s) site profiles" FAIL "step took ${took}s (> ${S_BUDGET}s budget); s1=${r1} s2=${r2} s3=${r3} s4=${r4}"
+  elif [ "${r1}${r2}${r3}${r4}" = "PASSPASSPASSPASS" ]; then
+    record "s) site profiles" PASS "presets, add (${site_host}), switch + reskin, edit, landscape, delete in ${took}s"
+  else
+    record "s) site profiles" FAIL "s1=${r1} s2=${r2} s3=${r3} s4=${r4} (${took}s)"
+  fi
+}
+step_s
 
 # ---------------------------------------------------------------------------
 # h) finished file in the Library (05b) and playback from it (05d)

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- BitMellis Settings top level (fix13): six sections, each with an icon,
+<!-- BitMellis Settings top level (fix13, Sites added in fix14): seven sections, each with an icon,
      a one-line subtitle and a chevron. Everything from the stock
      LibreTorrent screens is reachable under Advanced. -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
@@ -37,6 +37,15 @@
         android:persistent="false"
         android:summary="@string/settings_section_site_browser_summary"
         android:title="@string/settings_section_site_browser"
+        android:widgetLayout="@layout/pref_widget_chevron"
+        app:singleLineTitle="true" />
+
+    <Preference
+        android:icon="@drawable/ic_bm_sites"
+        android:key="@string/pref_key_sites_settings"
+        android:persistent="false"
+        android:summary="@string/settings_section_sites_summary"
+        android:title="@string/settings_section_sites"
         android:widgetLayout="@layout/pref_widget_chevron"
         app:singleLineTitle="true" />
 

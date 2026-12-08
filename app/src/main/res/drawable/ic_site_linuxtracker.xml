@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BitMellis own preset icon (Linuxtracker: simplified penguin shape): circuit-trace hex frame on #0D0B08,
+     flat glyph in cyan/magenta/honey. Not derived from any site logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M10,0 h88 a10,10 0 0,1 10,10 v88 a10,10 0 0,1 -10,10 h-88 a10,10 0 0,1 -10,-10 v-88 a10,10 0 0,1 10,-10 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M58.33,26.5 L75.65,36.5" android:strokeColor="#22E5FF" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M79.98,44 L79.98,64" android:strokeColor="#22E5FF" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M75.65,71.5 L58.33,81.5" android:strokeColor="#22E5FF" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M49.67,81.5 L32.35,71.5" android:strokeColor="#22E5FF" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M28.02,64 L28.02,44" android:strokeColor="#22E5FF" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M32.35,36.5 L49.67,26.5" android:strokeColor="#22E5FF" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M51.40,24 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" android:fillColor="#22E5FF" />
+    <path android:pathData="M52.80,24 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M77.38,39 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" android:fillColor="#22E5FF" />
+    <path android:pathData="M78.78,39 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M77.38,69 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" android:fillColor="#22E5FF" />
+    <path android:pathData="M78.78,69 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M51.40,84 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" android:fillColor="#22E5FF" />
+    <path android:pathData="M52.80,84 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M25.42,69 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" android:fillColor="#22E5FF" />
+    <path android:pathData="M26.82,69 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M25.42,39 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" android:fillColor="#22E5FF" />
+    <path android:pathData="M26.82,39 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M46.00,43 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z" android:fillColor="#22E5FF" />
+    <path android:pathData="M54,49 C64,49 67,59 66,66 C65,71 60,72 54,72 C48,72 43,71 42,66 C41,59 44,49 54,49 Z" android:fillColor="#22E5FF" />
+    <path android:pathData="M54,54 C59,54 61,60 60,65 C59,68 57,69 54,69 C51,69 49,68 48,65 C47,60 49,54 54,54 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M49.60,42 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M55.60,42 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0 Z" android:fillColor="#0D0B08" />
+    <path android:pathData="M51,46 L57,46 L54,49.5 Z" android:fillColor="#F2A91E" />
+    <path android:pathData="M44,71 h8 v3 h-8 a1.5,1.5 0 0,1 0,-3 Z" android:fillColor="#F2A91E" />
+    <path android:pathData="M56,71 h8 a1.5,1.5 0 0,1 0,3 h-8 Z" android:fillColor="#F2A91E" />
+</vector>

@@ -28,6 +28,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebResponse
 import com.mitroshenkov.bitmellis.R
+import org.proninyaroslav.libretorrent.ui.shell.sites.SiteProfiles
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
@@ -88,8 +89,12 @@ object BrowserStore {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newSingleThreadExecutor()
 
-    /** The configured home page, or the built-in start page when unset. */
+    /**
+     * Home page of the active site profile (fix14); for the default profile
+     * the configured home page, or the built-in start page when unset.
+     */
     fun homeUrl(context: Context): String {
+        SiteProfiles.activeHomeUrl(context)?.let { return it }
         val configured = ShellPreferences.homePage(context)
         return configured.ifBlank { START_PAGE_URL }
     }
