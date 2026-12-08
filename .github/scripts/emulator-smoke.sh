@@ -164,7 +164,18 @@ CRASH_EVENTS=0
 CRASH_SEEN=0   # FATAL entries of ${PKG} in the crash buffer already recorded
 FAIL_DUMPS=0
 NATURAL_LANDSCAPE=0
-trap 'rm -rf "${WORK}"' EXIT
+FINISH_CALLED=0
+on_exit() {
+  local status="$?"
+  trap - EXIT
+  if [ "${status}" -ne 0 ] && [ "${FINISH_CALLED}" -eq 0 ]; then
+    log "unexpected script exit ${status}; collecting logcat, crash scan and summary"
+    (finish) || true
+  fi
+  rm -rf "${WORK}"
+  exit "${status}"
+}
+trap on_exit EXIT
 
 : > "${LOG}"
 {
@@ -819,6 +830,7 @@ payload_kib() {
 }
 
 finish() {
+  FINISH_CALLED=1
   # g) logcat, crash scan, summary
   local logcat="${OUT}/logcat-${PROFILE}.txt" crashes="${OUT}/crashes-${PROFILE}.txt"
   local full="${OUT}/logcat-full-${PROFILE}.txt" pid
@@ -3600,36 +3612,48 @@ step_ubo() {
 
   go_section Site > /dev/null 2>&1 || true
   sleep 2
-  local dashboard=0
+  local dashboard=0 pane=0 opened_ms=0 elapsed_ms=0
   if tap_node "text:Browser menu" && tap_node "tag:browser_menu_ublock || text:uBlock Origin"; then
-    local dend=$((SECONDS + 60))
+    opened_ms="$(date +%s%3N)"
+    local dend=$((SECONDS + 30))
     while [ "${SECONDS}" -lt "${dend}" ]; do
-      if ui_has "contains:(Filter lists|My filters|Dashboard)"; then
-        dashboard=1
-        break
+      if dump_ui > /dev/null; then
+        find_node "contains:(Filter lists|My filters|Dashboard)" > /dev/null && dashboard=1
+        if find_node "contains:(Hide placeholders of blocked elements|Show the number of blocked requests on the icon)" > /dev/null; then
+          pane=1
+          break
+        fi
       fi
-      sleep 2
+      sleep 1
     done
+    elapsed_ms=$(($(date +%s%3N) - opened_ms))
   fi
   shot 12a-ubo-dashboard
-  if [ "${dashboard}" -eq 1 ]; then
-    record "12a) uBO dashboard" PASS "dashboard content visible (Filter lists / My filters / Dashboard)"
+  if [ "${pane}" -eq 1 ]; then
+    record "12a) uBO dashboard" PASS "dashboard pane content rendered (took ${elapsed_ms} ms after open)"
+  elif [ "${dashboard}" -eq 1 ]; then
+    record "12a) uBO dashboard" FAIL "uBO dashboard pane blank: tab strip visible, no pane content after 30 s"
   else
     record "12a) uBO dashboard" FAIL "dashboard content not visible after Site menu > uBlock Origin (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-180))"
   fi
 
   local filters=0
   if [ "${dashboard}" -eq 1 ] && tap_node "text:Filter lists"; then
-    sleep 2
-    dump_ui > /dev/null || true
-    find_node "contains:(My filters|Filter lists|Update|purge)" > /dev/null && filters=1
+    local filter_end=$((SECONDS + 15))
+    while [ "${SECONDS}" -lt "${filter_end}" ]; do
+      if dump_ui > /dev/null && find_node "contains:(Purge all caches|Auto-update filter lists|Update now)" > /dev/null; then
+        filters=1
+        break
+      fi
+      sleep 1
+    done
     log "uBO filter-list counts: $(text_lines | grep -Ei '[0-9][0-9,.]* (filters?|rules?|entries)|[0-9]+ lists?' | head -n 12 | tr '\n' ';' | cut -c1-240)"
   fi
   shot 12b-ubo-filter-lists
   if [ "${filters}" -eq 1 ]; then
-    record "12b) uBO filter lists" PASS "Filter lists page reached; visible counts logged when exposed"
+    record "12b) uBO filter lists" PASS "Filter lists pane content rendered; visible counts logged when exposed"
   else
-    record "12b) uBO filter lists" WARN "Filter lists page/counts not reachable by accessibility text (best effort)"
+    record "12b) uBO filter lists" WARN "Filter lists pane content not reachable by accessibility text (best effort)"
   fi
   if ! tap_node "text:Close tab && in:browser_tab_selected"; then
     record "12c) uBO tab close" WARN "selected dashboard tab close control not found"
@@ -3760,7 +3784,8 @@ step_settings_entrypoints() {
 }
 
 short_open_settings_section() {
-  local title="$1" q="text:${title} && in:header_fragment || text:${title} && in:recycler_view && notin:sliding_pane_detail_container"
+  local title="$1"
+  local q="text:${title} && in:header_fragment || text:${title} && in:recycler_view && notin:sliding_pane_detail_container"
   go_section Settings > /dev/null 2>&1 || return 1
   sleep 2
   tap_node "${q}" && return 0
