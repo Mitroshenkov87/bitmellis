@@ -44,6 +44,7 @@ import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.model.data.entity.Torrent;
 import org.proninyaroslav.libretorrent.core.settings.SettingsRepository;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
+import org.proninyaroslav.libretorrent.ui.shell.MainShellActivity;
 
 import java.util.ArrayList;
 
@@ -227,7 +228,7 @@ public class TorrentNotifier {
 
         applyLegacyNotifySettings(builder);
 
-        Intent openIntent = new Intent(appContext, MainActivity.class);
+        Intent openIntent = new Intent(appContext, MainShellActivity.class);
         openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         openIntent.setAction(MainActivity.ACTION_OPEN_TORRENT_DETAILS);
         openIntent.putExtra(MainActivity.KEY_TORRENT_ID, torrent.id);

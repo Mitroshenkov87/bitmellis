@@ -37,7 +37,6 @@ import android.util.Pair;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
-import org.proninyaroslav.libretorrent.MainActivity;
 import org.proninyaroslav.libretorrent.R;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.filter.TorrentFilter;
@@ -53,6 +52,7 @@ import org.proninyaroslav.libretorrent.core.sorting.TorrentSortingComparator;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.receiver.NotificationReceiver;
 import org.proninyaroslav.libretorrent.ui.TorrentNotifier;
+import org.proninyaroslav.libretorrent.ui.shell.MainShellActivity;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -381,7 +381,7 @@ public class TorrentService extends Service {
 
     private void makeForegroundNotify() {
         /* For starting main activity after click */
-        Intent startupIntent = new Intent(getApplicationContext(), MainActivity.class);
+        Intent startupIntent = new Intent(getApplicationContext(), MainShellActivity.class);
         startupIntent.setAction(Intent.ACTION_MAIN);
         startupIntent.addCategory(Intent.CATEGORY_LAUNCHER);
         startupIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

@@ -23,9 +23,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-import org.proninyaroslav.libretorrent.MainActivity;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.service.TorrentService;
+import org.proninyaroslav.libretorrent.ui.shell.MainShellActivity;
 
 /*
  * The receiver for actions of foreground notification, added by service.
@@ -49,7 +49,7 @@ public class NotificationReceiver extends BroadcastReceiver
         switch (action) {
             /* Send action to the already running service */
             case NOTIFY_ACTION_SHUTDOWN_APP:
-                mainIntent = new Intent(context.getApplicationContext(), MainActivity.class);
+                mainIntent = new Intent(context.getApplicationContext(), MainShellActivity.class);
                 mainIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                 mainIntent.setAction(NOTIFY_ACTION_SHUTDOWN_APP);
                 context.startActivity(mainIntent);
@@ -59,7 +59,7 @@ public class NotificationReceiver extends BroadcastReceiver
                 Utils.startServiceBackground(context, serviceIntent);
                 break;
             case NOTIFY_ACTION_ADD_TORRENT:
-                mainIntent = new Intent(context.getApplicationContext(), MainActivity.class);
+                mainIntent = new Intent(context.getApplicationContext(), MainShellActivity.class);
                 mainIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                 mainIntent.setAction(NOTIFY_ACTION_ADD_TORRENT);
                 context.startActivity(mainIntent);

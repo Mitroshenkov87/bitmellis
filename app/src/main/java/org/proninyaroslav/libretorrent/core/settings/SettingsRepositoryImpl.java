@@ -54,7 +54,7 @@ public class SettingsRepositoryImpl implements SettingsRepository {
         static final boolean playSoundNotify = true;
         static final boolean ledIndicatorNotify = true;
         static final boolean vibrationNotify = true;
-        static final PrefTheme theme = new PrefTheme.System();
+        static final PrefTheme theme = new PrefTheme.Dark();
         static final String locale = "system";
         static final boolean dynamicColors = true;
 

@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.Box
@@ -71,7 +72,9 @@ private enum class ShellTab { SITE, DOWNLOADS, LIBRARY }
  * for the Downloads section, so the torrent list, add-torrent flow, settings
  * and all other existing screens work unchanged. The View-based content
  * (nav host + Downloads-section actions) is inflated by [getContentViewLayout]
- * and re-parented into the scaffold's content area at composition time.
+ * and moved into a detached holder in `onCreate` (before the window attaches,
+ * so no view is ever removed during a traversal); the scaffold's AndroidView
+ * simply hosts that holder.
  *
  * Rotation recreates the activity (no configChanges): tabs, player and engine
  * live in app-wide singletons, the selected section is rememberSaveable, and
@@ -82,7 +85,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     // Hoisted from the shell composition (rememberSaveable); survives rotation.
     private var tabState: MutableState<ShellTab>? = null
     private val innerDestIsHome = mutableStateOf(true)
-    private lateinit var contentHost: View
+    private lateinit var contentHolder: FrameLayout
     private lateinit var navHostContainer: View
     private lateinit var sectionActions: ComposeView
 
@@ -94,11 +97,23 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         BrowserStore.actionHandler = this
         BrowserStore.ensureTab(applicationContext)
 
-        contentHost = findViewById(R.id.shell_content_host)
+        val contentHost = findViewById<View>(R.id.shell_content_host)
         navHostContainer = findViewById(R.id.nav_host_fragment)
         sectionActions = findViewById(R.id.shell_section_actions)
         val shellRoot = findViewById<ComposeView>(R.id.shell_root)
         val playerOverlay = findViewById<ComposeView>(R.id.player_overlay)
+
+        // Move the View-based content into a detached holder now, while the
+        // window is not attached yet (onCreate runs long before the first
+        // traversal, so this removeView is a plain children-array edit).
+        // It must NOT happen from the Compose AndroidView factory below:
+        // initial composition runs in ComposeView.onAttachedToWindow, i.e.
+        // inside the first dispatchAttachedToWindow. Removing a sibling then
+        // leaves a null slot in the parent's mChildren for its cached-count
+        // loop -> NPE on child.getVisibility().
+        contentHolder = FrameLayout(this)
+        (contentHost.parent as? ViewGroup)?.removeView(contentHost)
+        contentHolder.addView(contentHost)
 
         // A torrent-flow intent (magnet/.torrent VIEW or SEND, e.g. from adb or
         // another app) opens the add-torrent flow on the Downloads section.
@@ -113,7 +128,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                 ShellScaffold(
                     selected = tab.value,
                     onSelect = ::selectShellTab,
-                    contentHost = contentHost,
+                    contentHolder = contentHolder,
                     onPlay = ::onLibraryPlay
                 )
                 FirstRunHomePageDialog()
@@ -182,11 +197,13 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     }
 
     /**
-     * True for intents that open LibreTorrent's add-torrent flow: VIEW with a
+     * True for intents that belong on the Downloads section: VIEW with a
      * data URI (magnet:, file://, content://, http(s) .torrent) or SEND with
      * text/stream extra — the same intents NavBarFragment.handleImplicitIntent
      * handles, e.g. `adb shell am start -a android.intent.action.VIEW
-     * -d <magnet:...> -n <pkg>/.ui.shell.MainShellActivity`.
+     * -d <magnet:...> -n <pkg>/.ui.shell.MainShellActivity` — plus the
+     * app-internal actions that open the torrent list (add-torrent shortcut,
+     * open torrent details from the finished-notification).
      */
     private fun isTorrentFlowIntent(intent: Intent?): Boolean {
         intent ?: return false
@@ -194,6 +211,8 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
             Intent.ACTION_VIEW -> intent.data != null
             Intent.ACTION_SEND ->
                 intent.hasExtra(Intent.EXTRA_TEXT) || intent.hasExtra(Intent.EXTRA_STREAM)
+            MainActivity.ACTION_ADD_TORRENT_SHORTCUT,
+            MainActivity.ACTION_OPEN_TORRENT_DETAILS -> true
             else -> false
         }
     }
@@ -304,7 +323,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 private fun ShellScaffold(
     selected: ShellTab,
     onSelect: (ShellTab) -> Unit,
-    contentHost: View,
+    contentHolder: FrameLayout,
     onPlay: (LibraryFile) -> Unit
 ) {
     NavigationSuiteScaffold(
@@ -335,12 +354,11 @@ private fun ShellScaffold(
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 // LibreTorrent's View-based content (Downloads nav host and the
-                // section-actions overlay), re-parented from the inflated layout.
+                // section-actions overlay), moved into this detached holder by
+                // the activity before the window was attached. The factory
+                // only returns the holder — it never re-parents views.
                 AndroidView(
-                    factory = {
-                        (contentHost.parent as? ViewGroup)?.removeView(contentHost)
-                        contentHost
-                    },
+                    factory = { contentHolder },
                     modifier = Modifier.fillMaxSize()
                 )
                 when (selected) {
