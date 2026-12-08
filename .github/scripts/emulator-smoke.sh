@@ -1137,28 +1137,50 @@ load_popup_test() {
   wait_for "text:Popup test page" 30
 }
 
-step_popup_case() {
-  local label="$1" control="$2" shot_name="$3"
-  local before_pid after_pid before_count after_count=0 target=0 metadata=0 problem="" details
-  ensure_app "${label}" || { record "${label}" FAIL "skipped: app not healthy"; return 1; }
-  if ! load_popup_test; then
-    shot "${shot_name}"
-    record "${label}" FAIL "new-session: bundled popup test page did not load through the address bar"
-    return 1
-  fi
-  dump_ui > /dev/null || { record "${label}" FAIL "new-session: no UI dump before popup tap"; return 1; }
-  before_count="$(browser_tab_count)"
-  before_pid="$(app_pid)"
-  if [ -z "${before_pid}" ] || ! tap_node_fresh "${control}"; then
-    shot "${shot_name}"
-    record "${label}" FAIL "new-session: popup control not tappable or app pid missing before tap"
-    return 1
-  fi
+popup_dump() {
+  dump_ui > /dev/null || dump_ui_hard > /dev/null
+}
 
-  local end=$((SECONDS + 30))
+popup_dismiss_keyboard() {
+  local step="$1"
+  if ash dumpsys input_method | tr -d '\r' | grep -q 'mInputShown=true'; then
+    log "${step}: keyboard visible; dismissing with Escape"
+    ash input keyevent KEYCODE_ESCAPE
+    sleep 1
+  fi
+}
+
+tap_popup_control() {
+  local label="$1" control="$2" step="${label%%)*}"
+  local end=$((SECONDS + 10)) previous="" bounds="" xy x y x1 y1 x2 y2
+  popup_dismiss_keyboard "${step}"
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    bounds=""
+    if popup_dump && bounds="$(node_bounds "${control}")" && [ "${bounds}" = "${previous}" ]; then
+      xy="$(find_node "${control}")" || return 1
+      read -r x y <<< "${xy}"
+      read -r x1 y1 x2 y2 <<< "${bounds}"
+      log "${step}: control bounds=[${x1},${y1}][${x2},${y2}] tap=${x},${y}"
+      tap_node_fresh "${control}"
+      return
+    fi
+    if [ -n "${bounds}" ]; then
+      previous="${bounds}"
+    else
+      previous=""
+    fi
+    sleep 1
+  done
+  log "${step}: popup control did not have stable bounds within 10s"
+  return 1
+}
+
+wait_popup_result() {
+  local before_count="$1" end=$((SECONDS + 30))
+  local count="${before_count}" target=0 metadata=0
   while [ "${SECONDS}" -lt "${end}" ]; do
     if dump_ui > /dev/null; then
-      after_count="$(browser_tab_count)"
+      count="$(browser_tab_count)"
       target=0
       metadata=0
       find_node "${POPUP_TARGET_Q}" > /dev/null && target=1
@@ -1167,12 +1189,42 @@ step_popup_case() {
         metadata=1
       fi
       if [ "${target}" -eq 1 ] && [ "${metadata}" -eq 1 ] \
-        && [ "${after_count}" -eq $((before_count + 1)) ]; then
+        && [ "${count}" -eq $((before_count + 1)) ]; then
         break
       fi
     fi
     sleep 1
   done
+  printf '%s %s %s\n' "${count}" "${target}" "${metadata}"
+}
+
+step_popup_case() {
+  local label="$1" control="$2" shot_name="$3" step="${label%%)*}"
+  local before_pid after_pid before_count after_count=0 target=0 metadata=0 problem="" details
+  ensure_app "${label}" || { record "${label}" FAIL "skipped: app not healthy"; return 1; }
+  if ! load_popup_test; then
+    shot "${shot_name}"
+    record "${label}" FAIL "new-session: bundled popup test page did not load through the address bar"
+    return 1
+  fi
+  popup_dump || { record "${label}" FAIL "new-session: no UI dump before popup tap"; return 1; }
+  before_count="$(browser_tab_count)"
+  before_pid="$(app_pid)"
+  if [ -z "${before_pid}" ] || ! tap_popup_control "${label}" "${control}"; then
+    shot "${shot_name}"
+    record "${label}" FAIL "new-session: popup control not tappable or app pid missing before tap"
+    return 1
+  fi
+
+  read -r after_count target metadata <<< "$(wait_popup_result "${before_count}")"
+  if [ "${after_count}" -eq "${before_count}" ] && [ "${target}" -eq 0 ]; then
+    log "${step}: retry tap"
+    if tap_popup_control "${label}" "${control}"; then
+      read -r after_count target metadata <<< "$(wait_popup_result "${before_count}")"
+    else
+      log "${step}: retry tap could not find a stable control"
+    fi
+  fi
   after_pid="$(app_pid)"
   shot "${shot_name}"
   problem="$(health_problem)"
