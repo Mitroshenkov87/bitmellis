@@ -190,13 +190,23 @@ object PlayerController {
 
     fun pauseResume() {
         val p = player ?: return
-        if (p.isPlaying) p.pause() else p.play()
+        // Test hook (emulator smoke test): proves the play/pause handler fired;
+        // the resulting libVLC state follows as "state=Paused"/"state=Playing".
+        if (p.isPlaying) {
+            Log.i(TAG, "toggle: playing->paused at=${p.time}ms seekable=${p.isSeekable}")
+            p.pause()
+        } else {
+            Log.i(TAG, "toggle: paused->playing at=${p.time}ms")
+            p.play()
+        }
     }
 
     fun seekTo(position: Long) {
         val p = player ?: return
         val target = if (durationMs > 0) position.coerceIn(0L, durationMs)
         else position.coerceAtLeast(0L)
+        // Test hook (emulator smoke test): proves a seek request reached libVLC.
+        Log.i(TAG, "seek: ${positionMs}ms -> ${target}ms")
         p.time = target
         positionMs = target
     }
@@ -222,6 +232,8 @@ object PlayerController {
     /** Fullscreen button: toggles between sensorLandscape and unspecified. */
     fun toggleOrientationLock() {
         isOrientationLocked = !isOrientationLocked
+        // Test hook (emulator smoke test).
+        Log.i(TAG, "fullscreen: locked=$isOrientationLocked")
     }
 
     fun selectAudioTrack(id: Int) {

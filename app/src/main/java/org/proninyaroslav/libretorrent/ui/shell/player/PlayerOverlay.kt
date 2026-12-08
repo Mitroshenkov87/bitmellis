@@ -72,6 +72,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -179,6 +181,12 @@ fun PlayerOverlay() {
             }
         }
     }
+    // While paused the controls stay up permanently (a pause from the
+    // mini-player or a stall also brings them back).
+    LaunchedEffect(PlayerController.isPlaying) {
+        if (!PlayerController.isPlaying) state.controlsVisible = true
+        state.poke()
+    }
     // Seek feedback label ("-10 s"/"+10 s") clears itself.
     LaunchedEffect(state.seekHintKey) {
         if (state.seekHint != null) {
@@ -192,10 +200,27 @@ fun PlayerOverlay() {
             .fillMaxSize()
             .background(Color.Black)
             .testTag("player_overlay")
+            // Every finger-down anywhere (also on a control, before its click
+            // fires) restarts the auto-hide timer, so a bar that is visible
+            // when the finger lands cannot vanish under it. Initial pass,
+            // nothing consumed: the controls still get the event.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any { it.changedToDownIgnoreConsumed() }) {
+                            state.poke()
+                        }
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = {
-                        state.controlsVisible = !state.controlsVisible
+                        // Tap on the picture toggles the controls; while paused
+                        // they stay up (a tap can only reveal them).
+                        state.controlsVisible =
+                            !state.controlsVisible || !PlayerController.isPlaying
                         state.poke()
                     },
                     onDoubleTap = { offset ->

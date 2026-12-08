@@ -1338,6 +1338,8 @@ public class HomeFragment extends AbstractListDetailFragment {
 
         @Override
         public void onItemPauseClicked(@NonNull TorrentListItem item) {
+            // CI hook (smoke test g): proves the row Start/Stop handler fired.
+            Log.i("BitMellisList", "row start/stop: state=" + item.stateCode + " id=" + item.torrentId);
             viewModel.pauseResumeTorrent(item.torrentId);
         }
     };
