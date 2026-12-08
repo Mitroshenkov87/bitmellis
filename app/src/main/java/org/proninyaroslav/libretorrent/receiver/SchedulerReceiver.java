@@ -64,7 +64,9 @@ public class SchedulerReceiver extends BroadcastReceiver
 
     private void onStartApp(Context appContext, SettingsRepository pref, TorrentNotifier notifier)
     {
-        if (!pref.enableSchedulingStart())
+        // BitMellis: scheduled start never starts the engine/torrents on its
+        // own (the option is hidden in Settings; stale alarms are ignored).
+        if (true)
             return;
 
         boolean oneshot = pref.schedulingRunOnlyOnce();

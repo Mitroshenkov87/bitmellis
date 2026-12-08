@@ -55,6 +55,7 @@ import org.proninyaroslav.libretorrent.core.model.session.TorrentSessionImpl;
 import org.proninyaroslav.libretorrent.core.model.stream.TorrentInputStream;
 import org.proninyaroslav.libretorrent.core.model.stream.TorrentStream;
 import org.proninyaroslav.libretorrent.core.model.stream.TorrentStreamServer;
+import org.proninyaroslav.libretorrent.core.settings.BitMellisPrefs;
 import org.proninyaroslav.libretorrent.core.settings.SessionSettings;
 import org.proninyaroslav.libretorrent.core.settings.SettingsRepository;
 import org.proninyaroslav.libretorrent.core.storage.TagRepository;
@@ -82,6 +83,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import io.reactivex.rxjava3.core.BackpressureStrategy;
 import io.reactivex.rxjava3.core.Completable;
@@ -261,7 +263,41 @@ public class TorrentEngine {
          * before restored torrents write their first bytes */
         exec.submit(() -> NomediaHelper.sync(appContext, pref));
 
+        /* BitMellis: Settings > Network > Seeding limits (ratio / time) */
+        disposables.add(Observable.interval(30, 30, TimeUnit.SECONDS, Schedulers.io())
+                .subscribe((tick) -> checkSeedingLimits(),
+                        (err) -> Log.e(TAG, "Seeding limits: " + Log.getStackTraceString(err))));
+
         session.start();
+    }
+
+    /*
+     * BitMellis: stops (manual pause, so nothing resumes it on its own) a
+     * seeding torrent once it reached the ratio or seeding-time limit from
+     * Settings > Network. Both limits default to 0 = never.
+     */
+    private void checkSeedingLimits() {
+        if (!isRunning())
+            return;
+        double ratioLimit = BitMellisPrefs.seedRatioLimit(appContext);
+        long timeLimitSec = BitMellisPrefs.seedTimeLimitMinutes(appContext) * 60L;
+        if (ratioLimit <= 0 && timeLimitSec <= 0)
+            return;
+
+        for (Torrent torrent : repo.getAllTorrents()) {
+            TorrentDownload task = session.getTask(torrent.id);
+            if (task == null || !task.isValid() || task.isPaused() || !task.isFinished())
+                continue;
+            double ratio = task.getShareRatio();
+            long seeding = task.getSeedingTime();
+            boolean byRatio = ratioLimit > 0 && ratio >= ratioLimit;
+            boolean byTime = timeLimitSec > 0 && seeding >= timeLimitSec;
+            if (byRatio || byTime) {
+                Log.i(TAG, "seeding limit reached: id=" + torrent.id
+                        + " ratio=" + ratio + " seedingTime=" + seeding + "s -> stop");
+                task.pauseManually();
+            }
+        }
     }
 
     private void printSessionLog(List<LogEntry> entries) {
@@ -413,13 +449,13 @@ public class TorrentEngine {
     }
 
     /*
-     * Background adds (watch dir, RSS auto-download) have no add screen:
-     * they start only if "Start torrents automatically after adding" is on
-     * and global pause is off.
+     * Background adds (watch dir, RSS auto-download) have no add screen.
+     * BitMellis: torrents never start on their own, so they are always added
+     * stopped ("Start torrents automatically after adding" is forced off and
+     * hidden in Settings; the stored value is ignored).
      */
     private void applyAutoStartPolicy(@NonNull AddTorrentParams params) {
-        if (pref.globalPause() || !pref.startTorrentsAfterAdd())
-            params.addPaused = true;
+        params.addPaused = true;
     }
 
     public Pair<MagnetInfo, Single<TorrentMetaInfo>> fetchMagnet(@NonNull String uri) throws Exception {

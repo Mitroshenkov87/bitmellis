@@ -178,7 +178,8 @@ public class FeedDownloaderWorker extends Worker {
                 priorities,
                 downloadPath,
                 false,
-                !pref.feedStartTorrents(),
+                /* BitMellis: RSS downloads are always added stopped */
+                true,
                 new ArrayList<>(),
                 false
         );

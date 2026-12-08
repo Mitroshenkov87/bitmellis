@@ -29,7 +29,6 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.navigation.NavDirections;
 import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.AbstractListDetailFragment;
 import androidx.navigation.fragment.NavHostFragment;
@@ -37,14 +36,6 @@ import androidx.slidingpanelayout.widget.SlidingPaneLayout;
 
 import com.mitroshenkov.bitmellis.R;
 import com.mitroshenkov.bitmellis.databinding.FragmentSettingsHeaderBinding;
-import org.proninyaroslav.libretorrent.ui.settings.pages.AppearanceSettingsFragmentDirections;
-import org.proninyaroslav.libretorrent.ui.settings.pages.BehaviorSettingsFragmentDirections;
-import org.proninyaroslav.libretorrent.ui.settings.pages.FeedSettingsFragmentDirections;
-import org.proninyaroslav.libretorrent.ui.settings.pages.LimitationsSettingsFragmentDirections;
-import org.proninyaroslav.libretorrent.ui.settings.pages.NetworkSettingsFragmentDirections;
-import org.proninyaroslav.libretorrent.ui.settings.pages.SchedulingSettingsFragmentDirections;
-import org.proninyaroslav.libretorrent.ui.settings.pages.StorageSettingsFragmentDirections;
-import org.proninyaroslav.libretorrent.ui.settings.pages.StreamingSettingsFragmentDirections;
 
 public class SettingsFragment extends AbstractListDetailFragment {
     private AppCompatActivity activity;
@@ -128,35 +119,34 @@ public class SettingsFragment extends AbstractListDetailFragment {
         var navController = getDetailPaneNavHostFragment().getNavController();
         var slidingPaneLayout = getSlidingPaneLayout();
 
-        NavDirections action;
-        if (key.equals(getString(R.string.pref_key_appearance_settings))) {
-            action = AppearanceSettingsFragmentDirections.actionAppearanceSettings();
-        } else if (key.equals(getString(R.string.pref_key_behavior_settings))) {
-            action = BehaviorSettingsFragmentDirections.actionBehaviorSettings();
-        } else if (key.equals(getString(R.string.pref_key_network_settings))) {
-            action = NetworkSettingsFragmentDirections.actionNetworkSettings();
-        } else if (key.equals(getString(R.string.pref_key_storage_settings))) {
-            action = StorageSettingsFragmentDirections.actionStorageSettings();
-        } else if (key.equals(getString(R.string.pref_key_limitations_settings))) {
-            action = LimitationsSettingsFragmentDirections.actionLimitationSettings();
-        } else if (key.equals(getString(R.string.pref_key_scheduling_settings))) {
-            action = SchedulingSettingsFragmentDirections.actionSchedulingSettings();
-        } else if (key.equals(getString(R.string.pref_key_feed_settings))) {
-            action = FeedSettingsFragmentDirections.actionFeedSettings();
-        } else if (key.equals(getString(R.string.pref_key_streaming_settings))) {
-            action = StreamingSettingsFragmentDirections.actionStreamingSettings();
+        // BitMellis (fix13): six top-level sections; the stock screens are
+        // sub-screens of Advanced (AdvancedSettingsFragment).
+        int action;
+        if (key.equals(getString(R.string.pref_key_downloads_settings))) {
+            action = R.id.action_downloads_settings;
+        } else if (key.equals(getString(R.string.pref_key_bm_network_settings))) {
+            action = R.id.action_bm_network_settings;
+        } else if (key.equals(getString(R.string.pref_key_player_settings))) {
+            action = R.id.action_player_settings;
+        } else if (key.equals(getString(R.string.pref_key_site_browser_settings))) {
+            action = R.id.action_site_browser_settings;
+        } else if (key.equals(getString(R.string.pref_key_appearance_settings))) {
+            action = R.id.action_theme_settings;
+        } else if (key.equals(getString(R.string.pref_key_advanced_settings))) {
+            action = R.id.action_advanced_settings;
         } else {
             throw new IllegalArgumentException("Unknown preference key: " + key);
         }
 
-        // Clear back stack
+        // Clear back stack (down to the start destination, also nested
+        // Advanced sub-screens)
         if (getDetailPaneNavHostFragment().getChildFragmentManager().getBackStackEntryCount() > 0) {
-            navController.popBackStack();
+            navController.popBackStack(navController.getGraph().getStartDestinationId(), false);
         }
 
         var options = new NavOptions.Builder();
         setDetailsNavAnimation(options);
-        navController.navigate(action, options.build());
+        navController.navigate(action, null, options.build());
         slidingPaneLayout.open();
     }
 

@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.proninyaroslav.libretorrent.core.model.TorrentEngine
+import org.proninyaroslav.libretorrent.core.settings.BitMellisPrefs
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -55,6 +56,17 @@ object PlayerController {
     private var currentPfd: ParcelFileDescriptor? = null
     private var attachedLayout: VLCVideoLayout? = null
     private var appContext: Context? = null
+
+    /** Settings > Player: rewind/forward step (default 10 s). */
+    var seekStepMs by mutableLongStateOf(SEEK_STEP_MS); private set
+    /** Settings > Player: controls auto-hide delay while playing (default 3 s). */
+    var controlsHideDelayMs by mutableLongStateOf(BitMellisPrefs.DEFAULT_PLAYER_HIDE_DELAY_MS); private set
+
+    /** Re-reads Settings > Player (called on play and when the overlay shows). */
+    fun reloadPrefs(context: Context) {
+        seekStepMs = BitMellisPrefs.playerSeekStepSeconds(context) * 1000L
+        controlsHideDelayMs = BitMellisPrefs.playerHideDelayMs(context)
+    }
 
     var hasMedia by mutableStateOf(false); private set
     var isExpanded by mutableStateOf(false)
@@ -163,6 +175,13 @@ object PlayerController {
         Log.i(TAG, "play scheme=${uri.scheme} host=${uri.host ?: ""} title=$mediaTitle")
         val (media, pfd) = created
         currentPfd = pfd
+        reloadPrefs(app)
+        // Settings > Player > default audio language (libVLC picks the first
+        // matching track, falls back to its default when there is none).
+        BitMellisPrefs.playerAudioLanguage(app)?.let { lang ->
+            media.addOption(":audio-language=$lang")
+            Log.i(TAG, "audio-language=$lang")
+        }
         mp.setMedia(media)
         media.release()
         mp.play()
@@ -211,9 +230,13 @@ object PlayerController {
         positionMs = target
     }
 
-    fun seekBack() = seekTo(positionMs - SEEK_STEP_MS)
+    fun seekBack() = seekTo(positionMs - seekStepMs)
 
-    fun seekForward() = seekTo(positionMs + SEEK_STEP_MS)
+    fun seekForward() = seekTo(positionMs + seekStepMs)
+
+    /** Seek feedback label, e.g. "-10 s" / "+10 s". */
+    fun seekLabel(forward: Boolean): String =
+        (if (forward) "+" else "-") + (seekStepMs / 1000L) + " s"
 
     /** Stops playback and clears the current media (close button). */
     fun stop() {

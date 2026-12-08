@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BitMellis Settings (fix13): ListPreference entries/values. -->
+<resources>
+    <string-array name="bm_seed_ratio_entries" translatable="false">
+        <item>@string/settings_never</item>
+        <item>0.5</item>
+        <item>1.0</item>
+        <item>1.5</item>
+        <item>2.0</item>
+        <item>3.0</item>
+        <item>5.0</item>
+    </string-array>
+    <string-array name="bm_seed_ratio_values" translatable="false">
+        <item>0</item>
+        <item>0.5</item>
+        <item>1.0</item>
+        <item>1.5</item>
+        <item>2.0</item>
+        <item>3.0</item>
+        <item>5.0</item>
+    </string-array>
+
+    <string-array name="bm_seed_time_entries" translatable="false">
+        <item>@string/settings_never</item>
+        <item>30 minutes</item>
+        <item>1 hour</item>
+        <item>2 hours</item>
+        <item>6 hours</item>
+        <item>12 hours</item>
+        <item>1 day</item>
+        <item>2 days</item>
+        <item>1 week</item>
+    </string-array>
+    <string-array name="bm_seed_time_values" translatable="false">
+        <item>0</item>
+        <item>30</item>
+        <item>60</item>
+        <item>120</item>
+        <item>360</item>
+        <item>720</item>
+        <item>1440</item>
+        <item>2880</item>
+        <item>10080</item>
+    </string-array>
+
+    <string-array name="bm_player_hide_delay_entries" translatable="false">
+        <item>2 seconds</item>
+        <item>3 seconds (default)</item>
+        <item>5 seconds</item>
+        <item>8 seconds</item>
+        <item>15 seconds</item>
+    </string-array>
+    <string-array name="bm_player_hide_delay_values" translatable="false">
+        <item>2000</item>
+        <item>3000</item>
+        <item>5000</item>
+        <item>8000</item>
+        <item>15000</item>
+    </string-array>
+
+    <string-array name="bm_player_seek_step_entries" translatable="false">
+        <item>5 seconds</item>
+        <item>10 seconds (default)</item>
+        <item>15 seconds</item>
+        <item>30 seconds</item>
+        <item>60 seconds</item>
+    </string-array>
+    <string-array name="bm_player_seek_step_values" translatable="false">
+        <item>5</item>
+        <item>10</item>
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
+    </string-array>
+
+    <string-array name="bm_player_audio_language_entries" translatable="false">
+        <item>Player default (first track)</item>
+        <item>English</item>
+        <item>Russian</item>
+        <item>Ukrainian</item>
+        <item>German</item>
+        <item>French</item>
+        <item>Spanish</item>
+        <item>Italian</item>
+        <item>Portuguese</item>
+        <item>Polish</item>
+        <item>Japanese</item>
+        <item>Korean</item>
+        <item>Chinese</item>
+    </string-array>
+    <string-array name="bm_player_audio_language_values" translatable="false">
+        <item>auto</item>
+        <item>en</item>
+        <item>ru</item>
+        <item>uk</item>
+        <item>de</item>
+        <item>fr</item>
+        <item>es</item>
+        <item>it</item>
+        <item>pt</item>
+        <item>pl</item>
+        <item>ja</item>
+        <item>ko</item>
+        <item>zh</item>
+    </string-array>
+</resources>

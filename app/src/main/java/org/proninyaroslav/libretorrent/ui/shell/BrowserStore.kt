@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebResponse
@@ -161,6 +162,29 @@ object BrowserStore {
         }
         val tab = newTab(context, loadHome = false)
         tab.session.loadUri(url)
+    }
+
+    /**
+     * Settings > Site browser > Clear browsing data: cookies, site storage,
+     * cache, history and permissions of the Gecko profile (open tabs stay
+     * open). [onDone] runs on the main thread with true on success.
+     * Main thread only (may create the GeckoRuntime).
+     */
+    fun clearBrowsingData(context: Context, onDone: (Boolean) -> Unit) {
+        try {
+            runtime(context).storageController
+                .clearData(StorageController.ClearFlags.ALL)
+                .accept({
+                    Log.i(TAG, "browsing data cleared")
+                    mainHandler.post { onDone(true) }
+                }, { throwable ->
+                    Log.e(TAG, "clear browsing data failed", throwable)
+                    mainHandler.post { onDone(false) }
+                })
+        } catch (e: Exception) {
+            Log.e(TAG, "clear browsing data failed", e)
+            mainHandler.post { onDone(false) }
+        }
     }
 
     fun ensureTab(context: Context) {

@@ -82,6 +82,13 @@ public class CustomPreferenceGroupAdapter extends PreferenceGroupAdapter {
         holder.setDividerAllowedAbove(false);
         holder.setDividerAllowedBelow(false);
 
+        // BitMellis: honey icons on every settings row that has one.
+        var icon = holder.findViewById(android.R.id.icon);
+        if (icon instanceof android.widget.ImageView iv) {
+            iv.setImageTintList(ColorStateList.valueOf(
+                    MaterialColors.getColor(holder.itemView, R.attr.colorPrimary)));
+        }
+
         if (title != null) {
             title.setTextAppearance(R.style.TextAppearance_Material3_BodyLarge);
             title.setLineSpacing(Utils.dpToPx(context, 8), 1);

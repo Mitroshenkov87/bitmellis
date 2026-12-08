@@ -43,9 +43,8 @@ public class BootReceiver extends BroadcastReceiver {
         var action = intent.getAction();
         if (isBootCompleted(action)) {
             initScheduling(context, pref);
-            if (pref.autostart() && pref.keepAlive()) {
-                TorrentEngine.getInstance(appContext).start();
-            }
+            // BitMellis: no engine start on boot ("autostart" is forced off
+            // and hidden in Settings), torrents never start on their own.
         } else if (AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action)) {
             initScheduling(context, pref);
         }
@@ -60,7 +59,9 @@ public class BootReceiver extends BroadcastReceiver {
     private void initScheduling(Context appContext, SettingsRepository pref) {
         var notifier = TorrentNotifier.getInstance(appContext);
 
-        if (pref.enableSchedulingStart()) {
+        // BitMellis: scheduled start is ignored (it would start the engine
+        // and resume torrents without the user); only shutdown remains.
+        if (false && pref.enableSchedulingStart()) {
             if (!Scheduler.setStartAppAlarm(appContext, pref.schedulingStartTime())) {
                 notifier.makeExactAlarmPermissionNotify();
             }

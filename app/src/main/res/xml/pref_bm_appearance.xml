@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BitMellis Settings > Appearance (ThemeSettingsFragment, stock appearance
+     logic): theme + language. The rest of pref_appearance.xml lives under
+     Advanced > Display and notifications. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <ListPreference
+        android:entries="@array/pref_theme_entries"
+        android:entryValues="@array/pref_theme_entries_value"
+        android:key="@string/pref_key_theme"
+        android:persistent="false"
+        android:title="@string/pref_theme_title"
+        app:singleLineTitle="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <ListPreference
+        android:key="@string/pref_key_locale"
+        android:persistent="false"
+        android:summary="@string/pref_locale_summary"
+        android:title="@string/pref_locale_title"
+        app:singleLineTitle="false" />
+</PreferenceScreen>

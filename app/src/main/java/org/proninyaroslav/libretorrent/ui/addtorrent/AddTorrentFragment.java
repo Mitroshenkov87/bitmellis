@@ -123,16 +123,13 @@ public class AddTorrentFragment extends Fragment {
                         false
                 )
         );
-        // BitMellis: torrents never start on their own. "Start download" is
-        // preselected only if Settings > Behavior > "Start torrents
-        // automatically after adding" is on and global pause is off; the
+        // BitMellis: torrents never start on their own. "Start torrent" is
+        // always unchecked when the screen opens (the stock "Start torrents
+        // automatically after adding" setting is forced off and hidden); the
         // per-screen toggle is not remembered.
         // (Only on first show: a rotation keeps the user's choice.)
         if (firstShow) {
-            var settings = RepositoryHelper.getSettingsRepository(activity.getApplicationContext());
-            viewModel.mutableParams.setStartAfterAdd(
-                    settings.startTorrentsAfterAdd() && !settings.globalPause()
-            );
+            viewModel.mutableParams.setStartAfterAdd(false);
         }
         viewModel.mutableParams.setIgnoreFreeSpace(
                 localPref.getBoolean(

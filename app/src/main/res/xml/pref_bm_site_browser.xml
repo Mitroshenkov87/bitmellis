@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BitMellis Settings > Site browser (SiteBrowserSettingsFragment). The
+     home page is the shell's own pref (ShellPreferences), not persisted here. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <EditTextPreference
+        android:dialogMessage="@string/pref_site_home_page_dialog_msg"
+        android:icon="@drawable/ic_bm_home_24px"
+        android:inputType="textUri"
+        android:key="@string/pref_key_site_home_page"
+        android:persistent="false"
+        android:title="@string/pref_site_home_page_title"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:icon="@drawable/ic_bm_shield_24px"
+        android:key="@string/pref_key_site_ublock"
+        android:persistent="false"
+        android:selectable="false"
+        android:summary="@string/pref_site_ublock_summary"
+        android:title="@string/pref_site_ublock_title"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:icon="@drawable/ic_bm_delete_sweep_24px"
+        android:key="@string/pref_key_site_clear_data"
+        android:persistent="false"
+        android:summary="@string/pref_site_clear_data_summary"
+        android:title="@string/pref_site_clear_data_title"
+        app:singleLineTitle="false" />
+</PreferenceScreen>

@@ -1537,10 +1537,14 @@ public class TorrentSessionImpl extends SessionManager
         else
             flags = flags.and_(TorrentFlags.SEQUENTIAL_DOWNLOAD.inv());
 
-        if (paused)
+        if (paused) {
             flags = flags.or_(TorrentFlags.PAUSED);
-        else
+            /* BitMellis: a stopped torrent is never queue-managed, otherwise
+             * libtorrent's auto-manager would start it on its own */
+            flags = flags.and_(TorrentFlags.AUTO_MANAGED.inv());
+        } else {
             flags = flags.and_(TorrentFlags.PAUSED.inv());
+        }
 
         /* Apply I2P torrent flag if the torrent has .i2p trackers */
         if (settings.i2pEnabled) {
@@ -1609,10 +1613,14 @@ public class TorrentSessionImpl extends SessionManager
         else
             flags = flags.and_(TorrentFlags.SEQUENTIAL_DOWNLOAD.inv());
 
-        if (paused)
+        if (paused) {
             flags = flags.or_(TorrentFlags.PAUSED);
-        else
+            /* BitMellis: a stopped torrent is never queue-managed, otherwise
+             * libtorrent's auto-manager would start it on its own */
+            flags = flags.and_(TorrentFlags.AUTO_MANAGED.inv());
+        } else {
             flags = flags.and_(TorrentFlags.PAUSED.inv());
+        }
 
         /* Apply I2P torrent flag if the torrent has .i2p trackers */
         if (settings.i2pEnabled && ti.isI2p()) {
@@ -1660,10 +1668,14 @@ public class TorrentSessionImpl extends SessionManager
         torrent_flags_t flags = p.getFlags();
 
         flags = flags.and_(TorrentFlags.AUTO_MANAGED.inv());
-        if (paused)
+        if (paused) {
             flags = flags.or_(TorrentFlags.PAUSED);
-        else
+            /* BitMellis: a stopped torrent is never queue-managed, otherwise
+             * libtorrent's auto-manager would start it on its own */
+            flags = flags.and_(TorrentFlags.AUTO_MANAGED.inv());
+        } else {
             flags = flags.and_(TorrentFlags.PAUSED.inv());
+        }
         if (sequentialDownload)
             flags = flags.or_(TorrentFlags.SEQUENTIAL_DOWNLOAD);
         else
@@ -1721,6 +1733,9 @@ public class TorrentSessionImpl extends SessionManager
         if (settings.autoManaged)
             flags = flags.or_(TorrentFlags.AUTO_MANAGED);
         else
+            flags = flags.and_(TorrentFlags.AUTO_MANAGED.inv());
+        /* BitMellis: torrents restored stopped stay stopped (no queue auto-start) */
+        if (flags.and_(TorrentFlags.PAUSED).non_zero())
             flags = flags.and_(TorrentFlags.AUTO_MANAGED.inv());
 
         /* I2P flag is already persisted in fast resume data, but ensure

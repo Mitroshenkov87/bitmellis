@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BitMellis Settings > Network (NetworkBasicsSettingsFragment). Stock keys
+     (persistent="false", written through SettingsRepository like the stock
+     screens) + the new seeding limits (persistent, BitMellisPrefs). -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <SwitchPreferenceCompat
+        android:key="@string/pref_key_unmetered_connections_only"
+        android:persistent="false"
+        android:summary="@string/pref_wifi_only_summary"
+        android:title="@string/pref_wifi_only_title"
+        app:singleLineTitle="false" />
+
+    <PreferenceCategory android:title="@string/pref_speed_category">
+
+        <EditTextPreference
+            android:inputType="numberDecimal"
+            android:key="@string/pref_key_max_download_speed"
+            android:persistent="false"
+            android:title="@string/pref_max_download_speed_title"
+            app:singleLineTitle="false" />
+
+        <EditTextPreference
+            android:inputType="numberDecimal"
+            android:key="@string/pref_key_max_upload_speed"
+            android:persistent="false"
+            android:title="@string/pref_max_upload_speed_title"
+            app:singleLineTitle="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/settings_network_queue_category">
+
+        <EditTextPreference
+            android:inputType="numberDecimal|numberSigned"
+            android:key="@string/pref_key_max_active_torrents"
+            android:persistent="false"
+            android:title="@string/pref_max_active_torrents_title"
+            app:singleLineTitle="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/settings_network_seeding_category">
+
+        <ListPreference
+            android:defaultValue="0"
+            android:entries="@array/bm_seed_ratio_entries"
+            android:entryValues="@array/bm_seed_ratio_values"
+            android:key="@string/pref_key_seed_ratio_limit"
+            android:persistent="true"
+            android:title="@string/pref_seed_ratio_limit_title"
+            app:singleLineTitle="false"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:defaultValue="0"
+            android:entries="@array/bm_seed_time_entries"
+            android:entryValues="@array/bm_seed_time_values"
+            android:key="@string/pref_key_seed_time_limit"
+            android:persistent="true"
+            android:title="@string/pref_seed_time_limit_title"
+            app:singleLineTitle="false"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

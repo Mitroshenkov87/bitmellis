@@ -2,7 +2,53 @@
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/settings_two_pane_nav"
-    app:startDestination="@id/appearanceSettingsFragment">
+    app:startDestination="@id/downloadsSettingsFragment">
+
+    <!-- BitMellis top-level sections (fix13). The stock destinations below
+         are reached from Advanced through the stock global actions. -->
+    <action
+        android:id="@+id/action_downloads_settings"
+        app:destination="@id/downloadsSettingsFragment" />
+    <action
+        android:id="@+id/action_bm_network_settings"
+        app:destination="@id/networkBasicsSettingsFragment" />
+    <action
+        android:id="@+id/action_player_settings"
+        app:destination="@id/playerSettingsFragment" />
+    <action
+        android:id="@+id/action_site_browser_settings"
+        app:destination="@id/siteBrowserSettingsFragment" />
+    <action
+        android:id="@+id/action_theme_settings"
+        app:destination="@id/themeSettingsFragment" />
+    <action
+        android:id="@+id/action_advanced_settings"
+        app:destination="@id/advancedSettingsFragment" />
+
+    <fragment
+        android:id="@+id/downloadsSettingsFragment"
+        android:name="org.proninyaroslav.libretorrent.ui.settings.pages.DownloadsSettingsFragment"
+        android:label="DownloadsSettingsFragment" />
+    <fragment
+        android:id="@+id/networkBasicsSettingsFragment"
+        android:name="org.proninyaroslav.libretorrent.ui.settings.pages.NetworkBasicsSettingsFragment"
+        android:label="NetworkBasicsSettingsFragment" />
+    <fragment
+        android:id="@+id/playerSettingsFragment"
+        android:name="org.proninyaroslav.libretorrent.ui.settings.pages.PlayerSettingsFragment"
+        android:label="PlayerSettingsFragment" />
+    <fragment
+        android:id="@+id/siteBrowserSettingsFragment"
+        android:name="org.proninyaroslav.libretorrent.ui.settings.pages.SiteBrowserSettingsFragment"
+        android:label="SiteBrowserSettingsFragment" />
+    <fragment
+        android:id="@+id/themeSettingsFragment"
+        android:name="org.proninyaroslav.libretorrent.ui.settings.pages.ThemeSettingsFragment"
+        android:label="ThemeSettingsFragment" />
+    <fragment
+        android:id="@+id/advancedSettingsFragment"
+        android:name="org.proninyaroslav.libretorrent.ui.settings.pages.AdvancedSettingsFragment"
+        android:label="AdvancedSettingsFragment" />
 
     <action
         android:id="@+id/action_appearance_settings"

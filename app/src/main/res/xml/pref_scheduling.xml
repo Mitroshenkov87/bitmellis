@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- BitMellis: hidden, ignored by SchedulerReceiver/BootReceiver: no scheduled start -->
     <SwitchPreferenceCompat
+        app:isPreferenceVisible="false"
         android:key="@string/pref_key_enable_scheduling_start"
         android:persistent="false"
         android:summary="@string/pref_enable_scheduling_start_summary"
         android:title="@string/pref_enable_scheduling_start_title"
         app:singleLineTitle="false" />
 
+    <!-- BitMellis: hidden with the scheduled start -->
     <org.proninyaroslav.libretorrent.ui.settings.customprefs.TimePickerPreference
         android:dependency="@string/pref_key_enable_scheduling_start"
+        app:isPreferenceVisible="false"
         android:key="@string/pref_key_scheduling_start_time"
         android:negativeButtonText="@string/cancel"
         android:persistent="false"

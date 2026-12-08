@@ -67,7 +67,7 @@ public class AppearanceSettingsFragment extends CustomPreferenceFragment
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        binding.appBar.setTitle(R.string.pref_header_appearance);
+        binding.appBar.setTitle(titleResId());
     }
 
     @Override
@@ -238,7 +238,20 @@ public class AppearanceSettingsFragment extends CustomPreferenceFragment
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-        setPreferencesFromResource(R.xml.pref_appearance, rootKey);
+        setPreferencesFromResource(preferencesResId(), rootKey);
+    }
+
+    /*
+     * BitMellis: the same stock logic serves two screens — Settings >
+     * Appearance (theme + language, ThemeSettingsFragment) and Settings >
+     * Advanced > Display and notifications (this class, pref_appearance.xml).
+     */
+    protected int preferencesResId() {
+        return R.xml.pref_appearance;
+    }
+
+    protected int titleResId() {
+        return R.string.settings_adv_notifications;
     }
 
     final ActivityResultLauncher<Intent> ringtonePicker = registerForActivityResult(

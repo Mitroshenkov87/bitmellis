@@ -4,7 +4,9 @@
 
     <PreferenceCategory android:title="@string/pref_theme_category">
 
+        <!-- BitMellis: shown in Settings > Appearance (pref_bm_appearance.xml) -->
         <ListPreference
+            app:isPreferenceVisible="false"
             android:entries="@array/pref_theme_entries"
             android:entryValues="@array/pref_theme_entries_value"
             android:key="@string/pref_key_theme"
@@ -13,7 +15,9 @@
             app:singleLineTitle="false"
             app:useSimpleSummaryProvider="true" />
 
+        <!-- BitMellis: shown in Settings > Appearance (pref_bm_appearance.xml) -->
         <ListPreference
+            app:isPreferenceVisible="false"
             android:key="@string/pref_key_locale"
             android:persistent="false"
             android:title="@string/pref_locale_title"

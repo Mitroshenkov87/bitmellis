@@ -39,12 +39,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Forward30
+import androidx.compose.material.icons.filled.Forward5
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Replay30
+import androidx.compose.material.icons.filled.Replay5
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -90,7 +96,6 @@ import kotlinx.coroutines.delay
 import com.mitroshenkov.bitmellis.R
 import org.videolan.libvlc.util.VLCVideoLayout
 
-private const val CONTROLS_HIDE_DELAY_MS = 3000L
 private const val SEEK_HINT_MS = 800L
 
 /**
@@ -165,6 +170,9 @@ fun PlayerOverlay() {
     }
 
     val state = remember { PlayerControlsState() }
+    // Settings > Player may have changed while the overlay was away.
+    val prefsContext = LocalView.current.context
+    LaunchedEffect(Unit) { PlayerController.reloadPrefs(prefsContext) }
 
     // Auto-hide after ~3 s while playing; never while paused, while the seek
     // bar is dragged or while a track menu is open. Wall-clock based: any
@@ -176,7 +184,9 @@ fun PlayerOverlay() {
             !state.dragging && !state.menuOpen
         ) {
             delay(500)
-            if (System.currentTimeMillis() - state.lastInteractionAt >= CONTROLS_HIDE_DELAY_MS) {
+            if (System.currentTimeMillis() - state.lastInteractionAt >=
+                PlayerController.controlsHideDelayMs
+            ) {
                 state.controlsVisible = false
             }
         }
@@ -227,10 +237,10 @@ fun PlayerOverlay() {
                         // Video stays visible; only the small label near the bar.
                         if (offset.x < size.width / 2) {
                             PlayerController.seekBack()
-                            state.showSeekHint("-10 s")
+                            state.showSeekHint(PlayerController.seekLabel(false))
                         } else {
                             PlayerController.seekForward()
-                            state.showSeekHint("+10 s")
+                            state.showSeekHint(PlayerController.seekLabel(true))
                         }
                         state.poke()
                     }
@@ -469,13 +479,18 @@ private fun TransportRow(state: PlayerControlsState) {
         IconButton(
             onClick = {
                 PlayerController.seekBack()
-                state.showSeekHint("-10 s")
+                state.showSeekHint(PlayerController.seekLabel(false))
                 state.poke()
             },
             modifier = Modifier.testTag("player_rew")
         ) {
             Icon(
-                Icons.Filled.Replay10,
+                when (PlayerController.seekStepMs / 1000L) {
+                    5L -> Icons.Filled.Replay5
+                    10L -> Icons.Filled.Replay10
+                    30L -> Icons.Filled.Replay30
+                    else -> Icons.Filled.Replay
+                },
                 contentDescription = stringResource(R.string.shell_player_rewind),
                 tint = Color.White
             )
@@ -497,13 +512,18 @@ private fun TransportRow(state: PlayerControlsState) {
         IconButton(
             onClick = {
                 PlayerController.seekForward()
-                state.showSeekHint("+10 s")
+                state.showSeekHint(PlayerController.seekLabel(true))
                 state.poke()
             },
             modifier = Modifier.testTag("player_fwd")
         ) {
             Icon(
-                Icons.Filled.Forward10,
+                when (PlayerController.seekStepMs / 1000L) {
+                    5L -> Icons.Filled.Forward5
+                    10L -> Icons.Filled.Forward10
+                    30L -> Icons.Filled.Forward30
+                    else -> Icons.Filled.FastForward
+                },
                 contentDescription = stringResource(R.string.shell_player_forward),
                 tint = Color.White
             )

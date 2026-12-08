@@ -151,4 +151,27 @@
     <string name="pref_key_i2p_inbound_length_variance" translatable="false">pref_key_i2p_inbound_length_variance</string>
     <string name="pref_key_i2p_outbound_length_variance" translatable="false">pref_key_i2p_outbound_length_variance</string>
     <string name="pref_key_apply_i2p" translatable="false">pref_key_apply_i2p</string>
+
+    <!-- BitMellis Settings structure (fix13) -->
+    <string name="pref_key_downloads_settings" translatable="false">pref_key_downloads_settings</string>
+    <string name="pref_key_bm_network_settings" translatable="false">pref_key_bm_network_settings</string>
+    <string name="pref_key_player_settings" translatable="false">pref_key_player_settings</string>
+    <string name="pref_key_site_browser_settings" translatable="false">pref_key_site_browser_settings</string>
+    <string name="pref_key_advanced_settings" translatable="false">pref_key_advanced_settings</string>
+    <string name="pref_key_seed_ratio_limit" translatable="false">pref_key_seed_ratio_limit</string>
+    <string name="pref_key_seed_time_limit" translatable="false">pref_key_seed_time_limit</string>
+    <string name="pref_key_player_hide_delay" translatable="false">pref_key_player_hide_delay</string>
+    <string name="pref_key_player_seek_step" translatable="false">pref_key_player_seek_step</string>
+    <string name="pref_key_player_audio_language" translatable="false">pref_key_player_audio_language</string>
+    <string name="pref_key_site_home_page" translatable="false">pref_key_site_home_page</string>
+    <string name="pref_key_site_ublock" translatable="false">pref_key_site_ublock</string>
+    <string name="pref_key_site_clear_data" translatable="false">pref_key_site_clear_data</string>
+    <string name="pref_key_adv_storage" translatable="false">pref_key_adv_storage</string>
+    <string name="pref_key_adv_connection" translatable="false">pref_key_adv_connection</string>
+    <string name="pref_key_adv_limits" translatable="false">pref_key_adv_limits</string>
+    <string name="pref_key_adv_behavior" translatable="false">pref_key_adv_behavior</string>
+    <string name="pref_key_adv_notifications" translatable="false">pref_key_adv_notifications</string>
+    <string name="pref_key_adv_scheduling" translatable="false">pref_key_adv_scheduling</string>
+    <string name="pref_key_adv_feed" translatable="false">pref_key_adv_feed</string>
+    <string name="pref_key_adv_streaming" translatable="false">pref_key_adv_streaming</string>
 </resources>

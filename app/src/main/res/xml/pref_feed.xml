@@ -17,7 +17,9 @@
         app:singleLineTitle="false"
         app:useSimpleSummaryProvider="true" />
 
+    <!-- BitMellis: hidden, forced off: RSS downloads are always added stopped -->
     <SwitchPreferenceCompat
+        app:isPreferenceVisible="false"
         android:key="@string/pref_key_feed_start_torrents"
         android:persistent="false"
         android:summary="@string/pref_feed_start_torrents_summary"

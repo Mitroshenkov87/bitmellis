@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BitMellis Settings > Downloads (DownloadsSettingsFragment, stock storage
+     logic). Folder + .nomedia moved here from pref_storage.xml (same keys,
+     wired through SettingsRepository). The two add-screen defaults are
+     persistent on the add screen's own keys (default SharedPreferences). -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory android:title="@string/settings_downloads_folder_category">
+
+        <Preference
+            android:key="@string/pref_key_download_location"
+            android:persistent="false"
+            android:title="@string/pref_download_location_title"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_hide_downloads_from_gallery"
+            android:persistent="false"
+            android:summary="@string/pref_hide_downloads_gallery_summary"
+            android:title="@string/pref_hide_downloads_gallery_title"
+            app:singleLineTitle="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/settings_downloads_new_torrents_category">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/add_torrent_sequential_download"
+            android:persistent="true"
+            android:summary="@string/pref_default_sequential_summary"
+            android:title="@string/pref_default_sequential_title"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/add_torrent_download_first_last_pieces"
+            android:persistent="true"
+            android:summary="@string/pref_default_first_last_summary"
+            android:title="@string/pref_default_first_last_title"
+            app:singleLineTitle="false" />
+
+        <org.proninyaroslav.libretorrent.ui.settings.customprefs.SummaryPreference
+            android:summary="@string/settings_never_autostart_info" />
+    </PreferenceCategory>
+</PreferenceScreen>

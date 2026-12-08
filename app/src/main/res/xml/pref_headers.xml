@@ -1,50 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- BitMellis Settings top level (fix13): six sections, each with an icon,
+     a one-line subtitle and a chevron. Everything from the stock
+     LibreTorrent screens is reachable under Advanced. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <Preference
-        android:icon="@drawable/ic_palette_24px"
+        android:icon="@drawable/ic_bm_download_24px"
+        android:key="@string/pref_key_downloads_settings"
+        android:persistent="false"
+        android:summary="@string/settings_section_downloads_summary"
+        android:title="@string/settings_section_downloads"
+        android:widgetLayout="@layout/pref_widget_chevron"
+        app:singleLineTitle="true" />
+
+    <Preference
+        android:icon="@drawable/ic_bm_wifi_24px"
+        android:key="@string/pref_key_bm_network_settings"
+        android:persistent="false"
+        android:summary="@string/settings_section_network_summary"
+        android:title="@string/settings_section_network"
+        android:widgetLayout="@layout/pref_widget_chevron"
+        app:singleLineTitle="true" />
+
+    <Preference
+        android:icon="@drawable/ic_bm_movie_24px"
+        android:key="@string/pref_key_player_settings"
+        android:persistent="false"
+        android:summary="@string/settings_section_player_summary"
+        android:title="@string/settings_section_player"
+        android:widgetLayout="@layout/pref_widget_chevron"
+        app:singleLineTitle="true" />
+
+    <Preference
+        android:icon="@drawable/ic_bm_public_24px"
+        android:key="@string/pref_key_site_browser_settings"
+        android:persistent="false"
+        android:summary="@string/settings_section_site_browser_summary"
+        android:title="@string/settings_section_site_browser"
+        android:widgetLayout="@layout/pref_widget_chevron"
+        app:singleLineTitle="true" />
+
+    <Preference
+        android:icon="@drawable/ic_bm_palette_24px"
         android:key="@string/pref_key_appearance_settings"
         android:persistent="false"
-        android:title="@string/pref_header_appearance" />
+        android:summary="@string/settings_section_appearance_summary"
+        android:title="@string/settings_section_appearance"
+        android:widgetLayout="@layout/pref_widget_chevron"
+        app:singleLineTitle="true" />
 
     <Preference
-        android:icon="@drawable/ic_tune_24px"
-        android:key="@string/pref_key_behavior_settings"
+        android:icon="@drawable/ic_bm_tune_24px"
+        android:key="@string/pref_key_advanced_settings"
         android:persistent="false"
-        android:title="@string/pref_header_behavior" />
-
-    <Preference
-        android:icon="@drawable/ic_lan_24px"
-        android:key="@string/pref_key_network_settings"
-        android:persistent="false"
-        android:title="@string/pref_header_network" />
-
-    <Preference
-        android:icon="@drawable/ic_storage_24px"
-        android:key="@string/pref_key_storage_settings"
-        android:persistent="false"
-        android:title="@string/pref_header_storage" />
-
-    <Preference
-        android:icon="@drawable/ic_speed_24px"
-        android:key="@string/pref_key_limitations_settings"
-        android:persistent="false"
-        android:title="@string/pref_header_limitations" />
-
-    <Preference
-        android:icon="@drawable/ic_schedule_24px"
-        android:key="@string/pref_key_scheduling_settings"
-        android:persistent="false"
-        android:title="@string/pref_header_scheduling" />
-
-    <Preference
-        android:icon="@drawable/ic_rss_feed_24px"
-        android:key="@string/pref_key_feed_settings"
-        android:persistent="false"
-        android:title="@string/pref_header_feed" />
-
-    <Preference
-        android:icon="@drawable/ic_play_arrow_24px"
-        android:key="@string/pref_key_streaming_settings"
-        android:persistent="false"
-        android:title="@string/pref_header_streaming" />
+        android:summary="@string/settings_section_advanced_summary"
+        android:title="@string/settings_section_advanced"
+        android:widgetLayout="@layout/pref_widget_chevron"
+        app:singleLineTitle="true" />
 </PreferenceScreen>

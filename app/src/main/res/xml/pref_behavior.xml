@@ -2,15 +2,19 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- BitMellis: hidden, forced off: torrents never start on their own (engine ignores the stored value) -->
     <SwitchPreferenceCompat
         android:defaultValue="false"
+        app:isPreferenceVisible="false"
         android:key="@string/pref_key_start_torrents_after_add"
         android:persistent="false"
         android:summary="@string/pref_start_torrents_after_add_summary"
         android:title="@string/pref_start_torrents_after_add_title"
         app:singleLineTitle="false" />
 
+    <!-- BitMellis: moved to Settings > Network ("Wi-Fi only") -->
     <SwitchPreferenceCompat
+        app:isPreferenceVisible="false"
         android:key="@string/pref_key_unmetered_connections_only"
         android:persistent="false"
         android:summary="@string/pref_umnetered_connections_only_summary"
@@ -24,7 +28,9 @@
         android:title="@string/pref_enable_roaming_title"
         app:singleLineTitle="false" />
 
+    <!-- BitMellis: hidden, ignored by BootReceiver: no engine/torrent start on boot -->
     <SwitchPreferenceCompat
+        app:isPreferenceVisible="false"
         android:key="@string/pref_key_autostart"
         android:persistent="false"
         android:summary="@string/pref_autostart_summary"

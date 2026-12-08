@@ -29,7 +29,10 @@
         android:title="@string/pref_max_uploads_per_torrent_title"
         app:singleLineTitle="false" />
 
-    <PreferenceCategory android:title="@string/pref_speed_category">
+    <!-- BitMellis: speed limits moved to Settings > Network -->
+    <PreferenceCategory
+        android:title="@string/pref_speed_category"
+        app:isPreferenceVisible="false">
 
         <EditTextPreference
             android:inputType="numberDecimal"

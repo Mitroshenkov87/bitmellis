@@ -96,7 +96,7 @@ public class StorageSettingsFragment extends CustomPreferenceFragment
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        binding.appBar.setTitle(R.string.pref_header_storage);
+        binding.appBar.setTitle(titleResId());
     }
 
     @Override
@@ -510,7 +510,20 @@ public class StorageSettingsFragment extends CustomPreferenceFragment
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-        setPreferencesFromResource(R.xml.pref_storage, rootKey);
+        setPreferencesFromResource(preferencesResId(), rootKey);
+    }
+
+    /*
+     * BitMellis: the same stock logic serves two screens — Settings >
+     * Downloads (folder, .nomedia, add-screen defaults; DownloadsSettingsFragment)
+     * and Settings > Advanced > Storage and disk I/O (this class, pref_storage.xml).
+     */
+    protected int preferencesResId() {
+        return R.xml.pref_storage;
+    }
+
+    protected int titleResId() {
+        return R.string.pref_header_storage;
     }
 
     private void bindOnPreferenceChangeListener(Preference preference) {

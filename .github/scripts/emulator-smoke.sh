@@ -44,9 +44,11 @@
 #   f) rotate shell              -> 06-landscape, 06b-portrait,
 #      06c-downloads-landscape (torrent in the list), 06d-site-landscape;
 #      f) settings: the gear (id settings_menu) in the torrent list's top bar
-#      opens Settings (hard PASS/FAIL) -> 09-settings
-#      f2) Settings > Storage: 'Download folder' chooser + .nomedia switch,
-#      chooser dialog opened -> 09-storage-settings
+#      opens Settings, all six sections listed (Downloads, Network, Player,
+#      Site browser, Appearance, Advanced) -> 09-settings (+ -landscape);
+#      "f) settings sections": each section opens and returns -> 09a..09f
+#      f2) Settings > Downloads: 'Download folder' chooser + .nomedia switch,
+#      chooser dialog opened (then cancelled) -> 09-storage-settings
 #   h) wait for completion, Library lists the file, play it from there
 #                                -> 05b-library, 05d-library-playing
 #   i) BitTorrent v2: a synthetic v2-only (urn:btmh) and a hybrid (btih+btmh)
@@ -2144,6 +2146,84 @@ landscape_shot() {
 # The torrent list has no floating RSS/Settings buttons any more: Settings is
 # a gear in its top bar (menu item settings_menu), RSS is in its overflow.
 SETTINGS_Q='id:settings_menu || text:Settings && in:search_bar'
+
+# BitMellis Settings (fix13): six top-level sections (title -> a row that
+# only that section's page shows -> screenshot). The section rows live in
+# the list pane (FragmentContainerView id header_fragment); the open section
+# in the detail pane (sliding_pane_detail_container). Never tap anything
+# inside a section here (no state changes, no data clearing).
+SETTINGS_SECTIONS=(
+  "Downloads|text:Download folder|09a-settings-downloads"
+  "Network|text:Wi-Fi only|09b-settings-network"
+  "Player|text:Seek step|09c-settings-player"
+  "Site browser|text:Home page|09d-settings-sitebrowser"
+  "Appearance|text:Theme|09e-settings-appearance"
+  "Advanced|contains:POSIX|09f-settings-advanced"
+)
+
+# settings_header_q <title>: query for a top-level section row.
+settings_header_q() {
+  printf 'text:%s && in:header_fragment || text:%s && in:recycler_view && notin:sliding_pane_detail_container' "$1" "$1"
+}
+
+# settings_marker_q <query>: a section-page row, outside the section list.
+settings_marker_q() {
+  printf '%s && notin:header_fragment' "$1"
+}
+
+# settings_missing_titles: section titles NOT found in the LAST dump.
+settings_missing_titles() {
+  local entry title missing=""
+  for entry in "${SETTINGS_SECTIONS[@]}"; do
+    title="${entry%%|*}"
+    find_node "$(settings_header_q "${title}")" > /dev/null || missing="${missing}${missing:+, }${title}"
+  done
+  printf '%s' "${missing}"
+}
+
+# settings_top_visible: Settings screen with its section list (LAST dump).
+settings_top_visible() {
+  find_node "text:Settings" > /dev/null || return 1
+  find_node "id:search_bar" > /dev/null && return 1
+  find_node "$(settings_header_q Advanced) || $(settings_header_q Downloads)" > /dev/null
+}
+
+# settings_two_pane: list and detail pane side by side (tablet), judged
+# from the LAST dump (header_fragment ends left of the detail pane).
+settings_two_pane() {
+  local hb db hx1 hy1 hx2 hy2 dx1 dy1 dx2 dy2
+  hb="$(node_bounds "id:header_fragment")" || return 1
+  db="$(node_bounds "id:sliding_pane_detail_container")" || return 1
+  read -r hx1 hy1 hx2 hy2 <<< "${hb}"
+  read -r dx1 dy1 dx2 dy2 <<< "${db}"
+  [ "${dx1}" -ge $((hx2 - 8)) ] && [ "${dx2}" -gt "${dx1}" ]
+}
+
+# open_settings_top: from anywhere, Settings top level on screen (gear from
+# the verified torrent list). Returns 1 if it could not be reached.
+open_settings_top() {
+  dump_ui_hard > /dev/null && settings_top_visible && return 0
+  to_torrent_list || return 1
+  tap_node_fresh "${SETTINGS_Q}" || return 1
+  sleep 3
+  dump_ui_hard > /dev/null && settings_top_visible
+}
+
+# settings_scroll_list <up|down>: swipe inside the section list (LAST dump).
+settings_scroll_list() {
+  local hb x1 y1 x2 y2 x ya yb
+  hb="$(node_bounds "id:header_fragment")" || return 1
+  read -r x1 y1 x2 y2 <<< "${hb}"
+  x=$(((x1 + x2) / 2))
+  ya=$((y1 + (y2 - y1) * 3 / 4)); yb=$((y1 + (y2 - y1) / 4))
+  if [ "$1" = "up" ]; then
+    ash input swipe "${x}" "${ya}" "${x}" "${yb}" 400
+  else
+    ash input swipe "${x}" "${yb}" "${x}" "${ya}" 400
+  fi
+  sleep 1
+}
+
 check_settings_reachable() {
   close_player > /dev/null 2>&1 || true
   # A pending (e.g. Delete) dialog is cancelled first, never confirmed.
@@ -2151,51 +2231,142 @@ check_settings_reachable() {
   if ! to_torrent_list; then
     shot 09-settings
     record "f) settings" FAIL "torrent list not visible (row + pause_button + global_toggle_fab), Settings gear not tapped; texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160)"
+    record "f) settings sections" FAIL "skipped: Settings not opened"
     return 1
   fi
   if ! tap_node_fresh "${SETTINGS_Q}"; then
     shot 09-settings
     record "f) settings" FAIL "Settings gear (id:settings_menu) not found in the Downloads top bar"
+    record "f) settings sections" FAIL "skipped: Settings not opened"
     return 1
   fi
   sleep 3
   shot 09-settings
-  if ui_has "text:Settings" && ! ui_has "id:search_bar"; then
-    record "f) settings" PASS "Settings opened from the Downloads top bar"
-  else
+  local missing scrolled=0 entry title
+  dump_ui_hard > /dev/null || true
+  if ! find_node "text:Settings" > /dev/null || find_node "id:search_bar" > /dev/null; then
     record "f) settings" FAIL "tapped the Settings gear, settings screen not confirmed (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
+    record "f) settings sections" FAIL "skipped: Settings not confirmed"
+    to_torrent_list > /dev/null 2>&1 || true
+    return 1
+  fi
+  missing="$(settings_missing_titles)"
+  if [ -n "${missing}" ]; then
+    # Small screen: the rest of the list may be below the fold.
+    local first_missing="${missing}" still=""
+    settings_scroll_list up && scrolled=1
+    dump_ui_hard > /dev/null || true
+    for entry in "${SETTINGS_SECTIONS[@]}"; do
+      title="${entry%%|*}"
+      case ", ${first_missing}, " in *", ${title}, "*) ;; *) continue ;; esac
+      find_node "$(settings_header_q "${title}")" > /dev/null || still="${still}${still:+, }${title}"
+    done
+    missing="${still}"
+    settings_scroll_list down || true
+  fi
+  if [ -z "${missing}" ]; then
+    record "f) settings" PASS "Settings opened from the Downloads top bar; all six sections listed (Downloads, Network, Player, Site browser, Appearance, Advanced)$([ "${scrolled}" -eq 1 ] && echo ', after one scroll')"
+  else
+    record "f) settings" FAIL "Settings opened, missing sections: ${missing} (texts: $(text_lines | head -n 14 | tr '\n' ';' | cut -c1-220))"
+  fi
+
+  # Landscape top level (phone and tablet), then back to natural.
+  set_orientation landscape
+  sleep 2
+  shot 09-settings-landscape
+  if [ "${NATURAL_LANDSCAPE}" -eq 1 ]; then
+    set_orientation portrait
+    sleep 2
+    shot 09-settings-portrait
+  fi
+  set_orientation natural
+  sleep 2
+
+  # Each section: fresh dump, open, verify its page row, shot, back.
+  local name marker sname ok=0 bad=0 details="" res two_pane
+  for entry in "${SETTINGS_SECTIONS[@]}"; do
+    IFS='|' read -r name marker sname <<< "${entry}"
+    if ! open_settings_top; then
+      shot "${sname}"
+      bad=$((bad + 1)); details="${details}${name}: Settings top level not reachable; "
+      continue
+    fi
+    if ! find_node "$(settings_header_q "${name}")" > /dev/null; then
+      settings_scroll_list up || true
+      dump_ui_hard > /dev/null || true
+    fi
+    if ! tap_node_fresh "$(settings_header_q "${name}")"; then
+      shot "${sname}"
+      bad=$((bad + 1)); details="${details}${name}: row not found; "
+      settings_scroll_list down > /dev/null 2>&1 || true
+      continue
+    fi
+    sleep 2
+    dump_ui_hard > /dev/null || true
+    shot "${sname}"
+    res="opened"
+    if ! find_node "$(settings_marker_q "${marker}")" > /dev/null; then
+      bad=$((bad + 1))
+      details="${details}${name}: '${marker#*:}' not shown (texts: $(text_lines | head -n 6 | tr '\n' ',' | cut -c1-90)); "
+      ash input keyevent KEYCODE_BACK; sleep 2
+      continue
+    fi
+    find_node "text:${name} && in:sliding_pane_detail_container" > /dev/null && res="${res}+title"
+    if settings_two_pane; then
+      two_pane=1
+    else
+      two_pane=0
+      ash input keyevent KEYCODE_BACK
+      sleep 2
+      dump_ui_hard > /dev/null || true
+    fi
+    if settings_top_visible && { [ "${two_pane}" -eq 1 ] || ! find_node "$(settings_marker_q "${marker}")" > /dev/null; }; then
+      ok=$((ok + 1))
+      details="${details}${name}: ${res}, $([ "${two_pane}" -eq 1 ] && echo 'two-pane, list stays' || echo 'Back -> top level'); "
+    else
+      bad=$((bad + 1))
+      details="${details}${name}: ${res}, top level NOT back after $([ "${two_pane}" -eq 1 ] && echo 'two-pane check' || echo 'Back'); "
+    fi
+  done
+  if [ "${bad}" -eq 0 ]; then
+    record "f) settings sections" PASS "${ok}/6 sections open with their page and return: ${details}"
+  else
+    record "f) settings sections" FAIL "${ok}/6 ok, ${bad} failed: ${details}"
   fi
   to_torrent_list > /dev/null 2>&1 || true
 }
 
-# f2) Settings > Storage: the download location chooser and the .nomedia
-#     switch must be listed; the chooser dialog is opened for the screenshot.
+# f2) Settings > Downloads: the download location chooser and the .nomedia
+#     switch must be listed; the chooser dialog is opened for the screenshot
+#     and always cancelled (never confirmed).
 check_storage_settings() {
   close_player > /dev/null 2>&1 || true
   if ! to_torrent_list; then
     shot 09-storage-settings
-    record "f2) storage settings" FAIL "torrent list not visible (row + pause_button + global_toggle_fab), Settings gear not tapped; texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160)"
+    record "f2) downloads settings" FAIL "torrent list not visible (row + pause_button + global_toggle_fab), Settings gear not tapped; texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160)"
     return 1
   fi
   if ! tap_node_fresh "${SETTINGS_Q}"; then
     shot 09-storage-settings
-    record "f2) storage settings" FAIL "Settings gear (id:settings_menu) not found in the Downloads top bar"
+    record "f2) downloads settings" FAIL "Settings gear (id:settings_menu) not found in the Downloads top bar"
     return 1
   fi
   sleep 3
-  if ! tap_node "text:Storage"; then
+  dump_ui_hard > /dev/null || true
+  if ! tap_node_fresh "$(settings_header_q Downloads)"; then
     shot 09-storage-settings
-    record "f2) storage settings" FAIL "no 'Storage' entry on the Settings screen (texts: $(text_lines | head -n 10 | tr '\n' ';' | cut -c1-160))"
+    record "f2) downloads settings" FAIL "no 'Downloads' section on the Settings screen (texts: $(text_lines | head -n 10 | tr '\n' ';' | cut -c1-160))"
     to_torrent_list > /dev/null 2>&1 || true
     return 1
   fi
   sleep 2
+  dump_ui_hard > /dev/null || true
   local rows_ok=1
-  ui_has "text:Download folder" || rows_ok=0
-  ui_has "contains:nomedia" || rows_ok=0
+  find_node "$(settings_marker_q 'text:Download folder')" > /dev/null || rows_ok=0
+  find_node "$(settings_marker_q 'contains:nomedia')" > /dev/null || rows_ok=0
   # Open the location chooser dialog for the screenshot.
   local chooser_ok=1
-  if tap_node "text:Download folder"; then
+  if tap_node_fresh "$(settings_marker_q 'text:Download folder')"; then
     sleep 2
     dump_ui || true
     if ! find_node "contains:Custom folder" > /dev/null \
@@ -2207,11 +2378,12 @@ check_storage_settings() {
   fi
   shot 09-storage-settings
   if [ "${rows_ok}" -eq 1 ] && [ "${chooser_ok}" -eq 1 ]; then
-    record "f2) storage settings" PASS "Storage lists 'Download folder' + the .nomedia switch; chooser dialog shows the presets (09-storage-settings)"
+    record "f2) downloads settings" PASS "Settings > Downloads lists 'Download folder' + the .nomedia switch; chooser dialog shows the presets (09-storage-settings), cancelled"
   else
-    record "f2) storage settings" FAIL "storage rows ok=${rows_ok}, chooser ok=${chooser_ok} (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-200))"
+    record "f2) downloads settings" FAIL "downloads rows ok=${rows_ok}, chooser ok=${chooser_ok} (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-200))"
   fi
-  # Chooser dialog -> Cancel, Storage/Settings -> list (verified dumps).
+  # Chooser dialog -> Cancel (never confirm), Settings -> list (verified dumps).
+  dump_ui > /dev/null 2>&1 && cancel_dialog_fresh > /dev/null 2>&1 || true
   to_torrent_list > /dev/null 2>&1 || true
 }
 
@@ -2241,7 +2413,8 @@ step_f() {
     check_storage_settings
   else
     record "f) settings" FAIL "skipped: app not healthy after rotation"
-    record "f2) storage settings" FAIL "skipped: app not healthy after rotation"
+    record "f) settings sections" FAIL "skipped: app not healthy after rotation"
+    record "f2) downloads settings" FAIL "skipped: app not healthy after rotation"
   fi
 }
 step_f

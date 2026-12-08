@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BitMellis Settings > Player (PlayerSettingsFragment). New persistent
+     prefs read by PlayerController via BitMellisPrefs; defaults = the
+     behaviour before these settings existed (3 s auto-hide, 10 s seek). -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <ListPreference
+        android:defaultValue="3000"
+        android:entries="@array/bm_player_hide_delay_entries"
+        android:entryValues="@array/bm_player_hide_delay_values"
+        android:key="@string/pref_key_player_hide_delay"
+        android:persistent="true"
+        android:title="@string/pref_player_hide_delay_title"
+        app:singleLineTitle="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <ListPreference
+        android:defaultValue="10"
+        android:entries="@array/bm_player_seek_step_entries"
+        android:entryValues="@array/bm_player_seek_step_values"
+        android:key="@string/pref_key_player_seek_step"
+        android:persistent="true"
+        android:title="@string/pref_player_seek_step_title"
+        app:singleLineTitle="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <ListPreference
+        android:defaultValue="auto"
+        android:entries="@array/bm_player_audio_language_entries"
+        android:entryValues="@array/bm_player_audio_language_values"
+        android:key="@string/pref_key_player_audio_language"
+        android:persistent="true"
+        android:title="@string/pref_player_audio_language_title"
+        app:singleLineTitle="false"
+        app:useSimpleSummaryProvider="true" />
+
+    <org.proninyaroslav.libretorrent.ui.settings.customprefs.SummaryPreference
+        android:summary="@string/settings_player_info" />
+</PreferenceScreen>
