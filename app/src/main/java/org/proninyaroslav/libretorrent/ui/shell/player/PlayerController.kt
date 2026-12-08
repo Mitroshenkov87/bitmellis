@@ -38,6 +38,7 @@ object PlayerController {
     private const val TAG = "PlayerController"
     private const val PROGRESS_INTERVAL_MS = 500L
     private const val SEEK_STEP_MS = 10_000L
+    private const val LOG_POSITION_STEP_MS = 5_000L
 
     private var libVLC: LibVLC? = null
     private var player: MediaPlayer? = null
@@ -62,12 +63,21 @@ object PlayerController {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    // Last position (in LOG_POSITION_STEP_MS units) written to logcat.
+    private var loggedPositionStep = -1L
+
     private val progressUpdater = object : Runnable {
         override fun run() {
             val p = player
             if (p == null || !hasMedia) return
             val time = p.time
             if (time >= 0) positionMs = time
+            // Test hook (emulator smoke test): proves the stream actually
+            // advances, not just that the overlay is shown.
+            if (time > 0 && time / LOG_POSITION_STEP_MS != loggedPositionStep) {
+                loggedPositionStep = time / LOG_POSITION_STEP_MS
+                Log.i(TAG, "position=${time}ms length=${p.length}ms playing=${p.isPlaying}")
+            }
             val length = p.length
             if (length > 0) durationMs = length
             mainHandler.postDelayed(this, PROGRESS_INTERVAL_MS)
@@ -78,6 +88,7 @@ object PlayerController {
         mainHandler.post {
             when (event.type) {
                 MediaPlayer.Event.Playing -> {
+                    Log.i(TAG, "state=Playing title=$title")
                     isPlaying = true
                     isBuffering = false
                 }
@@ -86,8 +97,10 @@ object PlayerController {
                 MediaPlayer.Event.EndReached -> isPlaying = false
                 MediaPlayer.Event.EncounteredError -> {
                     isPlaying = false
-                    Log.e(TAG, "Playback error for $title")
+                    Log.e(TAG, "state=Error title=$title")
                 }
+                // Video output created: frames are being rendered to the layout.
+                MediaPlayer.Event.Vout -> Log.i(TAG, "vout=${event.voutCount}")
                 MediaPlayer.Event.LengthChanged ->
                     if (event.lengthChanged > 0) durationMs = event.lengthChanged
             }
@@ -104,6 +117,7 @@ object PlayerController {
             return
         }
         stopPlayback()
+        Log.i(TAG, "play scheme=${uri.scheme} host=${uri.host ?: ""} title=$mediaTitle")
         val (media, pfd) = created
         currentPfd = pfd
         mp.setMedia(media)
@@ -114,6 +128,7 @@ object PlayerController {
         isExpanded = true
         positionMs = 0L
         durationMs = 0L
+        loggedPositionStep = -1L
         startProgressUpdates()
     }
 

@@ -10,9 +10,13 @@
 #   b) open https://example.org  -> 02-site-<profile>.png
 #   c) add Big Buck Bunny        -> 03-add-screen, 03-added
 #   d) wait for downloaded bytes -> 04-downloading
-#   e) play while downloading    -> 05b-library, 05-playing
-#   f) rotate                    -> 06-landscape, 06b-portrait
-#   g) pause torrent             -> 07-paused; logcat + crash scan
+#   e) play while downloading    -> 05-playing, 05c-player-landscape
+#      (stream server, started right after the first bytes arrived)
+#   g) pause torrent (while still downloading), then resume -> 07-paused
+#   f) rotate shell              -> 06-landscape, 06b-portrait
+#   h) wait for completion, Library lists the file, play it from there
+#                                -> 05b-library, 05d-library-playing
+#   logcat + crash scan
 #
 # Before every step the script checks that our package owns the foreground
 # window, that MainShellActivity is the focused activity and that no crash
@@ -39,7 +43,8 @@
 #   PKG              application id (default: read from the APK, else com.mitroshenkov.sitetorrent)
 #   TORRENT_URL      .torrent to add (default: Big Buck Bunny from webtorrent.io)
 #   DOWNLOAD_WAIT    seconds to wait for downloaded bytes (default 180)
-#   PLAY_WAIT        seconds to wait for the player overlay (default 60)
+#   PLAY_WAIT        seconds to wait for the player overlay + rendering (default 60)
+#   COMPLETE_WAIT    seconds to wait for the download to finish before the Library step (default 420)
 
 set -uo pipefail
 
@@ -49,6 +54,7 @@ OUT="${3:-emulator-out/${PROFILE}}"
 TORRENT_URL="${TORRENT_URL:-https://webtorrent.io/torrents/big-buck-bunny.torrent}"
 DOWNLOAD_WAIT="${DOWNLOAD_WAIT:-180}"
 PLAY_WAIT="${PLAY_WAIT:-60}"
+COMPLETE_WAIT="${COMPLETE_WAIT:-420}"
 DEFAULT_PKG="com.mitroshenkov.sitetorrent"
 SHELL_ACTIVITY="org.proninyaroslav.libretorrent.ui.shell.MainShellActivity"
 TORRENT_NAME_RE='Big Buck Bunny'
@@ -561,6 +567,9 @@ ash settings put global window_animation_scale 0 || true
 ash settings put global transition_animation_scale 0 || true
 ash settings put global animator_duration_scale 0 || true
 ash settings put system screen_off_timeout 1800000 || true
+# No "Viewing full screen / Got it" cling when the player goes immersive: it
+# takes focus and hides the app window from uiautomator.
+ash settings put secure immersive_mode_confirmations confirmed || true
 ash svc power stayon true || true
 ash input keyevent KEYCODE_WAKEUP || true
 ash wm dismiss-keyguard || true
@@ -660,7 +669,7 @@ step_a() {
 step_a
 
 if [ "${LAUNCH_OK}" -ne 1 ]; then
-  for s in "b) site" "c) add torrent" "d) downloading" "e) play" "f) rotate" "g) pause"; do
+  for s in "b) site" "c) add torrent" "d) downloading" "e) play" "g) pause" "f) rotate" "h) library"; do
     record "${s}" FAIL "skipped: launch failed"
   done
   finish
@@ -899,7 +908,7 @@ step_d() {
     [ "${kib:-0}" -gt 0 ] && [ "${ui_ok}" -eq 1 ] && break
     dismiss_system_dialogs
     ui_has "${ROW_Q}" || go_section Downloads > /dev/null 2>&1
-    sleep 10
+    sleep 4
   done
   shot 04-downloading
   echo "${progress}" > "${OUT}/progress-${PROFILE}.txt"
@@ -912,19 +921,39 @@ step_d() {
 step_d
 
 # ---------------------------------------------------------------------------
-# e) play while downloading
+# e) play while downloading (right after the first bytes arrived)
 #    Downloads -> torrent details -> Files -> (folder) -> long-press video
-#    -> "Play in app" (action mode overflow; stream-server playback while the
-#    torrent is still downloading). PASS only if the player overlay test tag
-#    (player_overlay) is visible within PLAY_WAIT seconds.
+#    -> "Play in app" (action-mode overflow) = local stream server
+#    (http://127.0.0.1) playback while the torrent is still downloading.
+#    PASS needs the player overlay (tag player_overlay) AND PlayerController
+#    logcat proof of rendering (vout=N>0 or an advancing position=).
+#    Then 05c: the expanded player in landscape.
 # ---------------------------------------------------------------------------
 PLAYER_OPEN=0
 PLAY_NOTE=""
+# The action-mode overflow, NOT the torrent list toolbar's "More options"
+# (tablet two-pane shows both; the list's comes first in the dump).
+OVERFLOW_Q='text:More options && in:action_mode_bar || id:action_mode_overflow || text:More options'
+
+# Leave torrent details (phone: full-screen details; tablet: two-pane, the
+# list stays visible) and any file action mode, back to the torrent list.
+to_torrent_list() {
+  local i
+  for i in 1 2 3; do
+    go_section Downloads > /dev/null 2>&1 || true
+    sleep 2
+    dump_ui || true
+    if find_node "id:pause_button" > /dev/null && ! find_node "id:action_mode_bar" > /dev/null; then
+      return 0
+    fi
+    ash input keyevent KEYCODE_BACK; sleep 2
+  done
+  ui_has "id:pause_button"
+}
 
 play_from_details() {
   local level
-  go_section Downloads || true
-  sleep 2
+  to_torrent_list || true
   if ! tap_node "${ROW_Q} || contains:${TORRENT_NAME_RE}"; then
     PLAY_NOTE="torrent not in Downloads list"; return 1
   fi
@@ -942,49 +971,86 @@ play_from_details() {
     log "opened folder (level ${level}) in Files tab"
     sleep 2
   done
-  if ! tap_node "id:name && contains:${VIDEO_RE} || contains:${VIDEO_RE}" long; then
+  if ! tap_node "id:name && in:file_list && contains:${VIDEO_RE} || id:name && contains:${VIDEO_RE}" long; then
     PLAY_NOTE="video file not found in Files tab (texts: $(text_lines | head -n 15 | tr '\n' ';' | cut -c1-200))"
     return 1
   fi
   sleep 2
   if ! tap_node "text:Play in app"; then
-    tap_node "text:More options || id:action_mode_overflow" || true
+    tap_node "${OVERFLOW_Q}" || true
     sleep 1
-    tap_node "text:Play in app" || { PLAY_NOTE="'Play in app' action not found"; ash input keyevent KEYCODE_BACK; return 1; }
+    if ! tap_node "text:Play in app"; then
+      PLAY_NOTE="'Play in app' action not found (menu texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-200))"
+      ash input keyevent KEYCODE_BACK
+      return 1
+    fi
   fi
   return 0
 }
 
+# PlayerController logcat lines since the last "play scheme=<scheme>".
+player_log() {
+  a logcat -d -s PlayerController:* | tr -d '\r' \
+    | awk -v s="play scheme=$1" '/play scheme=/ {cur = index($0, s) > 0; if (cur) buf = ""} cur {buf = buf $0 "\n"} END {printf "%s", buf}' \
+    | grep -E "play scheme=$1|state=|vout=|position=" | sed -E 's/^.*PlayerController: *//'
+}
+
+# player_rendering <scheme>: libVLC created a video output or the position
+# advanced for the media started last with that scheme.
+player_rendering() {
+  player_log "$1" | grep -q "play scheme=$1" \
+    && player_log "$1" | grep -Eq 'vout=[1-9]|position=[1-9]'
+}
+
+# wait_player <scheme>: overlay visible and rendering within PLAY_WAIT.
+# Sets PLAYER_STATE to "overlay=<0|1> rendering=<0|1>".
+PLAYER_STATE=""
 wait_player() {
-  local end=$((SECONDS + PLAY_WAIT)) poked=0
+  local scheme="$1" end=$((SECONDS + PLAY_WAIT)) overlay=0 render=0
   while [ "${SECONDS}" -lt "${end}" ]; do
-    ui_has "${PLAYER_Q}" && return 0
-    crashed_now && return 1
-    # Controls may auto-hide: tap the middle of the screen once to show them.
-    if [ "${poked}" -eq 0 ] && ash dumpsys media_session 2>/dev/null | grep -q "package=${PKG}"; then
-      local size w h
-      size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
-      w="${size%x*}"; h="${size#*x}"
-      ash input tap $((w / 2)) $((h / 2))
-      poked=1
-      continue
+    # "Viewing full screen / Got it" (immersive cling) hides the app window
+    # from uiautomator on first use of immersive mode.
+    dismiss_system_dialogs
+    overlay=0; render=0
+    ui_has "${PLAYER_Q}" && overlay=1
+    player_rendering "${scheme}" && render=1
+    if [ "${overlay}" -eq 1 ] && [ "${render}" -eq 1 ]; then
+      sleep 4 # let a few frames render for the screenshot
+      PLAYER_STATE="overlay=1 rendering=1"
+      return 0
     fi
+    crashed_now && break
     sleep 3
   done
+  PLAYER_STATE="overlay=${overlay} rendering=${render}"
   return 1
 }
 
-step_e() {
-  local how=""
-  ensure_app "e) play" || { record "e) play" FAIL "skipped: app not healthy"; return 1; }
-  # Library overview for the artifacts.
-  if go_section Library; then
-    sleep 3
-    shot 05b-library
-    dump_ui && log "library texts: $(text_lines | head -n 20 | tr '\n' ';' | cut -c1-300)"
-  else
-    log "Library section not reachable for 05b screenshot"
+# Close the expanded or minimised player (controls auto-hide: tap to show).
+close_player() {
+  local size w h
+  if ui_has "${PLAYER_Q}"; then
+    if ! tap_node "tag:player_close"; then
+      size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
+      w="${size%x*}"; h="${size#*x}"
+      ash input tap $((w / 2)) $((h / 2)); sleep 1
+      tap_node "tag:player_close" || { ash input keyevent KEYCODE_BACK; sleep 2; }
+    fi
+    sleep 2
   fi
+  ui_has "tag:mini_player_close" && tap_node "tag:mini_player_close"
+  sleep 1
+  if ui_has "${PLAYER_Q} || tag:mini_player_bar"; then
+    log "player still shown after close attempts"
+    return 1
+  fi
+  PLAYER_OPEN=0
+  return 0
+}
+
+step_e() {
+  local how="" kib
+  ensure_app "e) play" || { record "e) play" FAIL "skipped: app not healthy"; return 1; }
   if play_from_details; then
     how="details -> Files -> Play in app (stream server)"
   else
@@ -993,26 +1059,88 @@ step_e() {
     ash input keyevent KEYCODE_BACK
     return 1
   fi
-  if wait_player; then
+  kib="$(payload_kib)"
+  if wait_player http; then
     shot 05-playing
     PLAYER_OPEN=1
-    record "e) play" PASS "player overlay visible via ${how}"
+    record "e) play" PASS "player rendering via ${how}; ${kib} KiB on disk at start; $(player_log http | tail -n 4 | tr '\n' ';' | cut -c1-200)"
   else
     shot 05-playing
     if crashed_now; then
       ensure_app "e) play (after start)" || true
       record "e) play" FAIL "app crashed after starting playback via ${how}"
-    elif ash dumpsys media_session 2>/dev/null | grep -q "package=${PKG}"; then
-      record "e) play" FAIL "media session of ${PKG} active but player overlay not visible after ${PLAY_WAIT}s (${how})"
-    else
-      record "e) play" FAIL "player overlay not visible after ${PLAY_WAIT}s (${how})"
+      return 1
     fi
+    ui_has "${PLAYER_Q}" && PLAYER_OPEN=1
+    record "e) play" FAIL "after ${PLAY_WAIT}s: ${PLAYER_STATE} via ${how}; log: $(player_log http | tail -n 4 | tr '\n' ';' | cut -c1-200)"
   fi
+  if [ "${PLAYER_OPEN}" -eq 1 ]; then
+    set_orientation landscape
+    dismiss_system_dialogs
+    sleep 2
+    shot 05c-player-landscape
+    if ui_has "${PLAYER_Q}"; then
+      record "e1) player landscape" PASS "expanded player survived rotation to landscape"
+    else
+      record "e1) player landscape" FAIL "player overlay gone after rotating to landscape"
+    fi
+    set_orientation natural
+    dismiss_system_dialogs
+  fi
+  close_player || true
 }
 step_e
 
 # ---------------------------------------------------------------------------
-# f) rotate to landscape and portrait
+# g) pause the torrent (while it is still downloading, if possible), then
+#    resume it so it can finish for the Library step
+# ---------------------------------------------------------------------------
+PAUSE_Q="id:pause_button && text:Pause"
+RESUMED_Q="id:pause_button && text:Resume"
+
+step_g() {
+  local st before
+  [ "${PLAYER_OPEN}" -eq 1 ] && close_player
+  ensure_app "g) pause" || { record "g) pause" FAIL "skipped: app not healthy"; shot 07-paused; return 1; }
+  to_torrent_list || true
+  if ui_has "${RESUMED_Q}"; then
+    record "g) pause" FAIL "torrent was already paused before the step (Resume shown)"
+    shot 07-paused
+    tap_node "${RESUMED_Q}" || true
+    return 1
+  fi
+  if ui_has "${PLAYER_Q} || tag:mini_player_bar"; then
+    log "player still covers the list before pausing"
+  fi
+  dump_ui; before="$(row_status)"
+  if tap_node "${PAUSE_Q}"; then
+    local end=$((SECONDS + 15)) ok=0
+    while [ "${SECONDS}" -lt "${end}" ]; do
+      if ui_has "${RESUMED_Q}"; then ok=1; break; fi
+      sleep 2
+    done
+    st="$(row_status)"
+    shot 07-paused
+    if [ "${ok}" -eq 1 ]; then
+      record "g) pause" PASS "Pause tapped; row button now 'Resume'; before: ${before:0:110}; after: ${st:0:110}"
+    else
+      record "g) pause" FAIL "Pause tapped but row did not switch to 'Resume'; before: ${before:0:110}; after: ${st:0:110}"
+    fi
+    # Resume so the download completes for the Library step.
+    if [ "${ok}" -eq 1 ]; then
+      tap_node "${RESUMED_Q}" && sleep 3
+      ui_has "${PAUSE_Q}" && log "resumed: $(row_status)" || log "resume not confirmed: $(row_status)"
+    fi
+  else
+    shot 07-paused
+    record "g) pause" FAIL "Pause control (id:pause_button, 'Pause') not found"
+  fi
+  ensure_app "g) pause (after)" || true
+}
+step_g
+
+# ---------------------------------------------------------------------------
+# f) rotate the shell to landscape and portrait
 # ---------------------------------------------------------------------------
 step_f() {
   local problem
@@ -1035,50 +1163,58 @@ step_f() {
 step_f
 
 # ---------------------------------------------------------------------------
-# g) pause the torrent
+# h) finished file in the Library (05b) and playback from it (05d)
 # ---------------------------------------------------------------------------
-PAUSE_Q="id:pause_button && text:Pause"
-RESUMED_Q="id:pause_button && text:Resume"
+LIBRARY_FILE_Q="tag:library_file || contains:${VIDEO_RE}"
 
-step_g() {
-  local st
-  if [ "${PLAYER_OPEN}" -eq 1 ]; then
-    tap_node "tag:player_close || text:Close player" || ash input keyevent KEYCODE_BACK
-    sleep 2
-  fi
-  ash input keyevent KEYCODE_BACK; sleep 1 # leave files action mode, if any
-  ensure_app "g) pause" || { record "g) pause" FAIL "skipped: app not healthy"; shot 07-paused; return 1; }
-  go_section Downloads || true
-  sleep 2
-  # Back out of torrent details to the list, if needed.
-  if ! ui_has "id:pause_button"; then
-    ash input keyevent KEYCODE_BACK; sleep 2
-    go_section Downloads || true; sleep 2
-  fi
-  if ui_has "${RESUMED_Q}"; then
-    record "g) pause" FAIL "torrent was already paused before the step (Resume shown)"
-    shot 07-paused
+wait_complete() {
+  local end=$((SECONDS + COMPLETE_WAIT)) st=""
+  to_torrent_list || true
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    if dump_ui; then
+      st="$(row_status)"
+      if printf '%s' "${st}" | grep -Eq '100%|status=(Seeding|Finished)'; then
+        log "download complete: ${st}"
+        return 0
+      fi
+      # Resume if the torrent was left paused.
+      find_node "${RESUMED_Q}" > /dev/null && tap_node "${RESUMED_Q}"
+    fi
+    dismiss_system_dialogs
+    ui_has "${ROW_Q}" || go_section Downloads > /dev/null 2>&1
+    sleep 10
+  done
+  log "download not complete after ${COMPLETE_WAIT}s: ${st}"
+  return 1
+}
+
+step_h() {
+  local complete=0
+  ensure_app "h) library" || { record "h) library" FAIL "skipped: app not healthy"; return 1; }
+  wait_complete && complete=1
+  go_section Library || true
+  sleep 3
+  wait_for "${LIBRARY_FILE_Q}" 20 || true
+  shot 05b-library
+  dump_ui && log "library texts: $(text_lines | head -n 20 | tr '\n' ';' | cut -c1-300)"
+  if ! ui_has "${LIBRARY_FILE_Q}"; then
+    record "h) library" FAIL "no video in Library (download complete=${complete}); texts: $(text_lines | head -n 10 | tr '\n' ';' | cut -c1-160)"
+    record "h1) play from Library" FAIL "skipped: no finished file in Library"
     return 1
   fi
-  if tap_node "${PAUSE_Q}"; then
-    local end=$((SECONDS + 15)) ok=0
-    while [ "${SECONDS}" -lt "${end}" ]; do
-      if ui_has "${RESUMED_Q}"; then ok=1; break; fi
-      sleep 2
-    done
-    st="$(row_status)"
-    shot 07-paused
-    if [ "${ok}" -eq 1 ]; then
-      record "g) pause" PASS "Pause tapped; row button now 'Resume'; row: ${st:0:160}"
-    else
-      record "g) pause" FAIL "Pause tapped but row did not switch to 'Resume'; row: ${st:0:160}"
-    fi
+  record "h) library" PASS "finished video listed: $(text_lines | grep -E "${VIDEO_RE}" | head -n 1)"
+  tap_node "tag:library_play || ${LIBRARY_FILE_Q}" || true
+  if wait_player content; then
+    shot 05d-library-playing
+    PLAYER_OPEN=1
+    record "h1) play from Library" PASS "player rendering the finished file; $(player_log content | tail -n 3 | tr '\n' ';' | cut -c1-200)"
   else
-    shot 07-paused
-    record "g) pause" FAIL "Pause control (id:pause_button, 'Pause') not found"
+    shot 05d-library-playing
+    ui_has "${PLAYER_Q}" && PLAYER_OPEN=1
+    record "h1) play from Library" FAIL "after ${PLAY_WAIT}s: ${PLAYER_STATE}; log: $(player_log content | tail -n 4 | tr '\n' ';' | cut -c1-200)"
   fi
-  ensure_app "g) pause (after)" || true
+  close_player || true
 }
-step_g
+step_h
 
 finish

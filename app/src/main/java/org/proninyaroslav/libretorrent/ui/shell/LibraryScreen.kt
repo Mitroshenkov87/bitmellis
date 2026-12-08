@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -216,10 +217,11 @@ private fun FileRow(file: LibraryFile, onPlay: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("library_file")
             .clickable(onClick = onPlay)
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        IconButton(onClick = onPlay) {
+        IconButton(onClick = onPlay, modifier = Modifier.testTag("library_play")) {
             Icon(
                 Icons.Filled.PlayCircle,
                 contentDescription = stringResource(R.string.shell_library_play),

@@ -27,3 +27,8 @@
 # SiteTorrent: libVLC uses JNI and native callbacks; keep it and its medialibrary whole.
 -keep class org.videolan.libvlc.** { *; }
 -keep class org.videolan.medialibrary.** { *; }
+# SiteTorrent: JNA (TorrentInputStream reads piece buffers via com.sun.jna.Pointer).
+# libjnidispatch looks up JNA classes, fields ("peer") and methods by name from native code.
+-keep class com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.** { public *; }
+-dontwarn java.awt.**

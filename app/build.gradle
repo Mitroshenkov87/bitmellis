@@ -345,7 +345,10 @@ dependencies {
     implementation libs.commons.io
     implementation libs.commons.text
     implementation libs.gson
-    implementation libs.jna
+    // SiteTorrent: the plain JNA jar has no Android natives (libjnidispatch.so),
+    // so TorrentInputStream.readPiece threw UnsatisfiedLinkError and the stream
+    // server never delivered data to the player. The @aar ships jni/<abi>/.
+    implementation(libs.jna) { artifact { type = 'aar' } }
     implementation libs.moshi
     implementation libs.moshi.adapters
 }
