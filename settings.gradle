@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 }
 
 include ':app'
+
+rootProject.name = 'bitmellis'

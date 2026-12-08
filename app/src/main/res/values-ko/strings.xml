@@ -36,8 +36,6 @@
     <string name="file">파일</string>
     <string name="folder">폴더</string>
     <string name="finished">완료됨</string>
-    <string name="pause_all">모두 일시 중지</string>
-    <string name="resume_all">모두 다시 시작</string>
     <string name="all">모두</string>
     <string name="details">상세정보</string>
     <string name="stats">상태</string>
@@ -141,7 +139,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">다운로드 중…</string>
     <string name="torrent_status_seeding">배포중…</string>
-    <string name="torrent_status_paused">일시 중지됨</string>
+    <string name="torrent_status_paused">정지됨</string>
     <string name="torrent_status_stopped">정지됨</string>
     <string name="torrent_status_checking">확인중…</string>
     <string name="torrent_status_finished">완료됨</string>

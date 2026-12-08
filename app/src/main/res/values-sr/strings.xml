@@ -36,8 +36,6 @@
     <string name="file">Фајл</string>
     <string name="folder">Фасцикла</string>
     <string name="finished">Завршено</string>
-    <string name="pause_all">Паузирај све</string>
-    <string name="resume_all">Настави све</string>
     <string name="all">Све</string>
     <string name="details">Детаљи</string>
     <string name="stats">Статистике</string>
@@ -141,7 +139,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Преузимање…</string>
     <string name="torrent_status_seeding">Сејање…</string>
-    <string name="torrent_status_paused">Паузирано</string>
+    <string name="torrent_status_paused">Заустављено</string>
     <string name="torrent_status_stopped">Заустављено</string>
     <string name="torrent_status_checking">Проверам…</string>
     <string name="torrent_status_finished">Завршено</string>

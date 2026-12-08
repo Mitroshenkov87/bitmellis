@@ -24,7 +24,7 @@
     <string name="torrent_status_finished">Đã hoàn thành</string>
     <string name="torrent_status_checking">Đang kiểm tra…</string>
     <string name="torrent_status_stopped">Đã dừng</string>
-    <string name="torrent_status_paused">Đã tạm dừng</string>
+    <string name="torrent_status_paused">Đã dừng</string>
     <string name="torrent_status_seeding">Đang seed…</string>
     <string name="torrent_status_downloading">Đang tải xuống…</string>
     <string name="torrent_move_fail">Không thể chuyển torrent</string>
@@ -104,8 +104,6 @@
     <string name="stats">Thống kê</string>
     <string name="details">Chi tiết</string>
     <string name="all">Tất cả</string>
-    <string name="resume_all">Tiếp tục tất cả</string>
-    <string name="pause_all">Tạm dừng tất cả</string>
     <string name="finished">Đã hoàn thành</string>
     <string name="folder">Thư mục</string>
     <string name="file">Tệp tin</string>

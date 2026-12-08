@@ -1,13 +1,13 @@
 Privacy Policy
 =====================
 
-> **SiteTorrent** is a fork of LibreTorrent. The upstream LibreTorrent policy below applies to
-> SiteTorrent's torrent engine unchanged; wherever it says "LibreTorrent", read "SiteTorrent".
-> The additions below cover the parts SiteTorrent adds.
+> **BitMellis** is a fork of LibreTorrent. The upstream LibreTorrent policy below applies to
+> BitMellis's torrent engine unchanged; wherever it says "LibreTorrent", read "BitMellis".
+> The additions below cover the parts BitMellis adds.
 
-## SiteTorrent additions
+## BitMellis additions
 
-- **No analytics, no ads, no accounts.** SiteTorrent contains no tracking or analytics SDKs and
+- **No analytics, no ads, no accounts.** BitMellis contains no tracking or analytics SDKs and
   does not send usage data to its developers.
 - **Browser (GeckoView).** Websites you open receive the usual information any browser sends
   (IP address, user agent, cookies you accept). Cookies, logins and site data are stored only on
@@ -20,7 +20,7 @@ Privacy Policy
 - **Player and Library.** Media is played locally with libVLC, or streamed from the app's local
   stream server on `127.0.0.1`. The Library only indexes files of your own downloads.
 - **Crash reports** are only sent if you choose to send them from the crash dialog.
-- **Contact:** please open an issue in the SiteTorrent repository's issue tracker.
+- **Contact:** please open an issue in the BitMellis repository's issue tracker.
 
 ---
 

@@ -19,15 +19,15 @@
 -keep class org.libtorrent4j.swig.libtorrent_jni {*;}
 -keep class org.proninyaroslav.libretorrent.** {*;}
 -keep class org.nanohttpd.** {*;}
-# SiteTorrent: GeckoView uses JNI and reflection heavily; keep it whole.
+# BitMellis: GeckoView uses JNI and reflection heavily; keep it whole.
 -keep class org.mozilla.** { *; }
 -dontwarn org.mozilla.**
 # libtorrent4j SWIG bindings and director callbacks are called from native code.
 -keep class org.libtorrent4j.** { *; }
-# SiteTorrent: libVLC uses JNI and native callbacks; keep it and its medialibrary whole.
+# BitMellis: libVLC uses JNI and native callbacks; keep it and its medialibrary whole.
 -keep class org.videolan.libvlc.** { *; }
 -keep class org.videolan.medialibrary.** { *; }
-# SiteTorrent: JNA (TorrentInputStream reads piece buffers via com.sun.jna.Pointer).
+# BitMellis: JNA (TorrentInputStream reads piece buffers via com.sun.jna.Pointer).
 # libjnidispatch looks up JNA classes, fields ("peer") and methods by name from native code.
 -keep class com.sun.jna.** { *; }
 -keepclassmembers class * extends com.sun.jna.** { public *; }

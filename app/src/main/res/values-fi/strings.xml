@@ -257,7 +257,7 @@
     <string name="torrent_status_finished">Valmis</string>
     <string name="torrent_status_checking">Tarkistetaan…</string>
     <string name="torrent_status_stopped">Keskeytetty</string>
-    <string name="torrent_status_paused">Pysäytetty</string>
+    <string name="torrent_status_paused">Keskeytetty</string>
     <string name="torrent_status_seeding">Jaetaan…</string>
     <string name="torrent_status_downloading">Tallennetaan…</string>
     <string name="torrent_move_fail">Ei voitu siirtää torrentia</string>
@@ -324,8 +324,6 @@
     <string name="stats">Tilastot</string>
     <string name="details">Tiedot</string>
     <string name="all">Kaikki</string>
-    <string name="resume_all">Jatka kaikkia</string>
-    <string name="pause_all">Pysäytä kaikki</string>
     <string name="finished">Valmistunut</string>
     <string name="folder">Kansio</string>
     <string name="file">Tiedosto</string>

@@ -29,7 +29,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.proninyaroslav.libretorrent.core.logger.LogEntry;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.ItemLogListBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemLogListBinding;
 
 class LogAdapter extends PagingDataAdapter<LogEntry, LogAdapter.ViewHolder> {
     private final ClickListener listener;

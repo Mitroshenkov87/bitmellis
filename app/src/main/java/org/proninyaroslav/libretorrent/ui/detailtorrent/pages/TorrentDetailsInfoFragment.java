@@ -36,11 +36,11 @@ import com.google.android.material.snackbar.Snackbar;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.proninyaroslav.libretorrent.MainActivity;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.data.entity.TagInfo;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.core.utils.WindowInsetsSide;
-import org.proninyaroslav.libretorrent.databinding.FragmentTorrentDetailsInfoBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentTorrentDetailsInfoBinding;
 import org.proninyaroslav.libretorrent.ui.NavBarFragment;
 import org.proninyaroslav.libretorrent.ui.NavBarFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.detailtorrent.EditTorrentNameDialog;

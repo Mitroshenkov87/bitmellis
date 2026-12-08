@@ -20,8 +20,6 @@
     <string name="file">Fail</string>
     <string name="folder">Kaust</string>
     <string name="finished">Valmis</string>
-    <string name="pause_all">Pausi kõik</string>
-    <string name="resume_all">Jätka kõigega</string>
     <string name="details">Detailid</string>
     <string name="stats">Statistika</string>
     <string name="filters">Filtrid</string>
@@ -58,7 +56,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="download_counter_template">%1$s/%2$s (%3$d%%)</string>
     <string name="torrent_status_checking">Kontrollitakse…</string>
-    <string name="torrent_status_paused">Pausitud</string>
+    <string name="torrent_status_paused">Peatatud</string>
     <string name="manage_all_files_warning_dialog_title">Hoiatus</string>
     <string name="add_torrent_title">Lisa torrent</string>
     <string name="start_torrent">Käivita torrent</string>

@@ -32,7 +32,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.card.MaterialCardView;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 /*
  * Based on expansion panels described in Material Design Components

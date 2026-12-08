@@ -36,8 +36,6 @@
     <string name="file">Fájl</string>
     <string name="folder">Könyvtár</string>
     <string name="finished">Befejezett</string>
-    <string name="pause_all">Az összes szüneteltetése</string>
-    <string name="resume_all">Az összes folytatása</string>
     <string name="all">Összes</string>
     <string name="details">Részletek</string>
     <string name="stats">Statisztika</string>
@@ -144,7 +142,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Letöltés…</string>
     <string name="torrent_status_seeding">Megosztás…</string>
-    <string name="torrent_status_paused">Szüneteltetett</string>
+    <string name="torrent_status_paused">Leállított</string>
     <string name="torrent_status_stopped">Leállított</string>
     <string name="torrent_status_checking">Ellenőrzés…</string>
     <string name="torrent_status_finished">Befejezett</string>

@@ -2,7 +2,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <!-- SiteTorrent shell only (hidden upstream): Settings stays one tap
+    <!-- BitMellis shell only (hidden upstream): Settings stays one tap
          away in the top bar, RSS (rarely used) lives in the overflow. -->
     <item
         android:id="@+id/settings_menu"

@@ -36,10 +36,10 @@ import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.core.utils.WindowInsetsSide;
-import org.proninyaroslav.libretorrent.databinding.FragmentTorrentDetailsPeersBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentTorrentDetailsPeersBinding;
 import org.proninyaroslav.libretorrent.ui.detailtorrent.TorrentDetailsViewModel;
 
 import io.reactivex.rxjava3.core.Flowable;

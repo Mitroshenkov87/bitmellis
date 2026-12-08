@@ -36,8 +36,6 @@
     <string name="file">ファイル</string>
     <string name="folder">フォルダ</string>
     <string name="finished">完了</string>
-    <string name="pause_all">全て一時停止</string>
-    <string name="resume_all">全て再開</string>
     <string name="all">全て</string>
     <string name="details">詳細</string>
     <string name="stats">統計情報</string>
@@ -144,7 +142,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">ダウンロード中…</string>
     <string name="torrent_status_seeding">シード中…</string>
-    <string name="torrent_status_paused">一時停止</string>
+    <string name="torrent_status_paused">停止</string>
     <string name="torrent_status_stopped">停止</string>
     <string name="torrent_status_checking">確認中…</string>
     <string name="torrent_status_finished">完了</string>

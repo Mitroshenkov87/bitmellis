@@ -1,7 +1,7 @@
 /*
- * This file is part of SiteTorrent, a fork of LibreTorrent.
+ * This file is part of BitMellis, a fork of LibreTorrent.
  *
- * SiteTorrent is free software: you can redistribute it and/or modify
+ * BitMellis is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -17,7 +17,7 @@ import android.content.SharedPreferences
  * their own SharedPreferences file, separate from LibreTorrent's settings.
  */
 object ShellPreferences {
-    private const val PREFS_NAME = "sitetorrent_shell"
+    private const val PREFS_NAME = "bitmellis_shell"
     private const val KEY_HOME_PAGE = "home_page"
     private const val KEY_HOME_PAGE_PROMPT_SHOWN = "home_page_prompt_shown"
 

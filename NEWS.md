@@ -1,6 +1,9 @@
-### SiteTorrent (unreleased)
+### BitMellis (unreleased)
 
-First SiteTorrent version, forked from LibreTorrent 4.1.1:
+- New name BitMellis, honeycomb icon and a very dark honey theme.
+- Torrents have two states, downloading or stopped: one Start/Stop button per torrent and a global Start all / Stop all.
+
+First BitMellis version, forked from LibreTorrent 4.1.1:
 
 * Tabbed GeckoView browser with built-in uBlock Origin; `.torrent` and `magnet:` links open the
   add-torrent screen directly

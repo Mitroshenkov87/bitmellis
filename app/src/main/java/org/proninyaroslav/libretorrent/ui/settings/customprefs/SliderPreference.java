@@ -35,7 +35,7 @@ import androidx.preference.PreferenceViewHolder;
 import com.google.android.material.slider.LabelFormatter;
 import com.google.android.material.slider.Slider;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 import java.util.Objects;
 

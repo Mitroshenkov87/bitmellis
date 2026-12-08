@@ -128,7 +128,7 @@ public final class TvNavigation {
         if (holder == null) {
             return false;
         }
-        View files = holder.itemView.findViewById(org.proninyaroslav.libretorrent.R.id.file_list);
+        View files = holder.itemView.findViewById(com.mitroshenkov.bitmellis.R.id.file_list);
         if (files != null && files.isShown() && files.requestFocus(View.FOCUS_DOWN)) {
             return true;
         }

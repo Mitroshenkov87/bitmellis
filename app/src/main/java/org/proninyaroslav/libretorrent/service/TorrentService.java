@@ -37,7 +37,7 @@ import android.util.Pair;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.filter.TorrentFilter;
 import org.proninyaroslav.libretorrent.core.model.TorrentEngine;
@@ -540,23 +540,23 @@ public class TorrentService extends Service {
             boolean paused = combinedPauseButtonState.getValue();
             foregroundNotify.addAction(
                     new NotificationCompat.Action.Builder(
-                            paused ? R.drawable.ic_play_arrow_24px : R.drawable.ic_pause_24px,
-                            paused ? getString(R.string.resume_all) : getString(R.string.pause_all),
+                            paused ? R.drawable.ic_download_24px : R.drawable.ic_stop_24px,
+                            paused ? getString(R.string.global_start_all) : getString(R.string.global_stop_all),
                             pauseResumePendingIntent
                     ).build()
             );
         } else {
             foregroundNotify.addAction(
                     new NotificationCompat.Action.Builder(
-                            R.drawable.ic_pause_24px,
-                            getString(R.string.pause_all),
+                            R.drawable.ic_stop_24px,
+                            getString(R.string.global_stop_all),
                             pauseButtonPendingIntent
                     ).build()
             );
             foregroundNotify.addAction(
                     new NotificationCompat.Action.Builder(
-                            R.drawable.ic_play_arrow_24px,
-                            getString(R.string.resume_all),
+                            R.drawable.ic_download_24px,
+                            getString(R.string.global_start_all),
                             resumeButtonPendingIntent
                     ).build()
             );

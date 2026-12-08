@@ -22,7 +22,7 @@ package org.proninyaroslav.libretorrent.ui.addfeed;
 import androidx.databinding.BaseObservable;
 import androidx.databinding.Bindable;
 
-import org.proninyaroslav.libretorrent.BR;
+import com.mitroshenkov.bitmellis.BR;
 
 public class AddFeedMutableParams extends BaseObservable {
     private long feedId = -1;

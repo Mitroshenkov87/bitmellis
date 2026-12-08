@@ -29,6 +29,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.annotation.Nullable;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
@@ -43,11 +44,11 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.data.TorrentInfo;
 import org.proninyaroslav.libretorrent.core.model.data.TorrentStateCode;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.ItemTorrentListBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemTorrentListBinding;
 import org.proninyaroslav.libretorrent.ui.Selectable;
 import org.proninyaroslav.libretorrent.ui.TvNavigation;
 
@@ -202,12 +203,17 @@ public class TorrentListAdapter extends ListAdapter<TorrentListItem, TorrentList
                 }
             });
 
+            // BitMellis Start/Stop: a torrent is either downloading or stopped.
+            // "Stop" maps to the engine's pause (resume data kept), so Start
+            // continues where it left off. FINISHED = stopped after completion.
             var pauseButton = (MaterialButton) binding.pauseButton;
-            boolean isPaused = item.stateCode == TorrentStateCode.PAUSED;
-            pauseButton.setChecked(!isPaused);
-            pauseButton.setContentDescription(context.getString(
-                    isPaused ? R.string.resume_torrent : R.string.pause_torrent
-            ));
+            boolean isStopped = item.stateCode == TorrentStateCode.PAUSED
+                    || item.stateCode == TorrentStateCode.FINISHED;
+            pauseButton.setChecked(!isStopped);
+            String startStop = context.getString(
+                    isStopped ? R.string.torrent_start : R.string.torrent_stop);
+            pauseButton.setContentDescription(startStop);
+            TooltipCompat.setTooltipText(pauseButton, startStop);
             pauseButton.setOnClickListener((v) -> {
                 if (listener != null) {
                     listener.onItemPauseClicked(item);

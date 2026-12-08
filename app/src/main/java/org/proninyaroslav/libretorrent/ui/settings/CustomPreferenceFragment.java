@@ -36,9 +36,9 @@ import androidx.preference.PreferenceScreen;
 import com.google.android.material.timepicker.MaterialTimePicker;
 import com.google.android.material.timepicker.TimeFormat;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.FragmentPreferenceBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentPreferenceBinding;
 import org.proninyaroslav.libretorrent.ui.settings.customprefs.MaterialEditTextPreferenceDialog;
 import org.proninyaroslav.libretorrent.ui.settings.customprefs.MaterialListPreferenceDialog;
 import org.proninyaroslav.libretorrent.ui.settings.customprefs.TimePickerPreference;

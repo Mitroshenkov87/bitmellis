@@ -38,11 +38,11 @@ import androidx.fragment.app.DialogFragment;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.exception.NormalizeUrlException;
 import org.proninyaroslav.libretorrent.core.urlnormalizer.NormalizeUrl;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.DialogMultilineTextInputBinding;
+import com.mitroshenkov.bitmellis.databinding.DialogMultilineTextInputBinding;
 
 import java.util.ArrayList;
 import java.util.List;

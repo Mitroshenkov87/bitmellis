@@ -36,7 +36,7 @@ import androidx.lifecycle.viewmodel.CreationExtras;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 
 import org.proninyaroslav.libretorrent.MainApplication;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.exception.UnknownUriException;
 import org.proninyaroslav.libretorrent.core.model.TorrentEngine;
@@ -446,7 +446,7 @@ public class TorrentDetailsViewModel extends ViewModel {
     }
 
     /*
-     * SiteTorrent: enabling sequential download before streaming a file, so the
+     * BitMellis: enabling sequential download before streaming a file, so the
      * stream server can serve pieces in order. Goes through mutableParams so
      * the change is applied to the engine by the existing callback flow.
      */

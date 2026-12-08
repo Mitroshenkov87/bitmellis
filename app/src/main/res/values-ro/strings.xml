@@ -35,8 +35,6 @@
     <string name="close_navigation_drawer">Închide sertarul de navigare</string>
     <string name="file">Fișier</string>
     <string name="finished">Finalizat</string>
-    <string name="pause_all">Întrerupe totul</string>
-    <string name="resume_all">Reia totul</string>
     <string name="all">Toate</string>
     <string name="details">Detalii</string>
     <string name="stats">Statistici</string>
@@ -143,7 +141,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Descărcare…</string>
     <string name="torrent_status_seeding">Se încarcă…</string>
-    <string name="torrent_status_paused">Pauză</string>
+    <string name="torrent_status_paused">Oprit</string>
     <string name="torrent_status_stopped">Oprit</string>
     <string name="torrent_status_checking">Verificare…</string>
     <string name="torrent_status_finished">Finalizat</string>

@@ -36,8 +36,6 @@
     <string name="file">Αρχείο</string>
     <string name="folder">Φάκελος</string>
     <string name="finished">Ολοκληρώθηκε</string>
-    <string name="pause_all">Παύση όλων</string>
-    <string name="resume_all">Συνέχιση όλων</string>
     <string name="all">Όλα</string>
     <string name="details">Λεπτομέρειες</string>
     <string name="stats">Στατιστικά</string>
@@ -144,7 +142,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Γίνεται λήψη…</string>
     <string name="torrent_status_seeding">Διαμοιρασμός…</string>
-    <string name="torrent_status_paused">Παύση</string>
+    <string name="torrent_status_paused">Σταματημένο</string>
     <string name="torrent_status_stopped">Σταματημένο</string>
     <string name="torrent_status_checking">Έλεγχος…</string>
     <string name="torrent_status_finished">Κατέβηκε</string>

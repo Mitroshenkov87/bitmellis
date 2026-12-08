@@ -1,64 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from branding/bitmellis-icon.svg (BitMellis honeycomb + honey-drip arrow). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="333.33334"
-    android:viewportHeight="333.33334">
-    <group
-        android:translateX="46.666668"
-        android:translateY="46.666668">
-        <path
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fillAlpha="0.39215686"
-            android:fillColor="#00000000"
-            android:pathData="M54.97,119.87a65.03,65.03 0,1 0,130.06 0a65.03,65.03 0,1 0,-130.06 0z"
-            android:strokeAlpha="1"
-            android:strokeColor="#000000"
-            android:strokeWidth="10" />
-        <path
-            android:fillColor="#00000000"
-            android:fillType="evenOdd"
-            android:pathData="m170.84,120.04c-47.14,-2.2 -77.09,25.14 -87.42,36.23"
-            android:strokeAlpha="1"
-            android:strokeColor="#000000"
-            android:strokeLineCap="butt"
-            android:strokeLineJoin="miter"
-            android:strokeWidth="10.10963345" />
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M119.96,69.12C121.27,123.01 91.18,147.35 83.29,156.47"
-            android:strokeAlpha="1"
-            android:strokeColor="#000000"
-            android:strokeLineCap="butt"
-            android:strokeLineJoin="miter"
-            android:strokeWidth="10.26343346" />
-        <path
-            android:fillAlpha="1"
-            android:fillColor="#000000"
-            android:pathData="M169.6,119.78a15.22,15.22 0,1 0,30.44 0a15.22,15.22 0,1 0,-30.44 0z"
-            android:strokeAlpha="0.39090911"
-            android:strokeColor="#00000000"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:strokeWidth="0.31200001" />
-        <path
-            android:fillAlpha="1"
-            android:fillColor="#000000"
-            android:pathData="M104.4,55a15.22,15.22 0,1 0,30.44 0a15.22,15.22 0,1 0,-30.44 0z"
-            android:strokeAlpha="0.39090911"
-            android:strokeColor="#00000000"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:strokeWidth="0.31200001" />
-        <path
-            android:fillAlpha="1"
-            android:fillColor="#000000"
-            android:pathData="M58.57,166.19a15.22,15.22 0,1 0,30.44 0a15.22,15.22 0,1 0,-30.44 0z"
-            android:strokeAlpha="0.39090911"
-            android:strokeColor="#00000000"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:strokeWidth="0.31200001" />
-    </group>
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillType="evenOdd" android:fillColor="#FF000000"
+        android:pathData="M43,25.45 L65,25.45 L76,44.5 L65,63.55 L64.5,63.55 C59.5,63.55 58,65.35 58,68.05 L58,69.55 L63.8,69.55 C65.4,69.55 66.1,71.35 65.1,72.65 L56.3,83.65 C55.1,85.05 52.9,85.05 51.7,83.65 L42.9,72.65 C41.9,71.35 42.6,69.55 44.2,69.55 L50,69.55 L50,68.05 C50,65.35 48.5,63.55 43.5,63.55 L43,63.55 L32,44.5 Z M46.9,32.2 L61.1,32.2 L68.2,44.5 L61.1,56.8 L46.9,56.8 L39.8,44.5 Z M48.3,34.63 L59.7,34.63 L65.4,44.5 L59.7,54.37 L48.3,54.37 L42.6,44.5 Z" />
 </vector>

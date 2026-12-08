@@ -1,7 +1,7 @@
 /*
- * This file is part of SiteTorrent, a fork of LibreTorrent.
+ * This file is part of BitMellis, a fork of LibreTorrent.
  *
- * SiteTorrent is free software: you can redistribute it and/or modify
+ * BitMellis is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -56,7 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.proninyaroslav.libretorrent.R
+import com.mitroshenkov.bitmellis.R
 
 /**
  * Library section: media files of finished/seeding downloads (or all files,

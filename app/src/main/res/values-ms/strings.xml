@@ -28,8 +28,6 @@
     <string name="file">Fail</string>
     <string name="folder">Folder</string>
     <string name="finished">Selesai</string>
-    <string name="pause_all">Jeda semua</string>
-    <string name="resume_all">Sambung semua</string>
     <string name="all">Semua</string>
     <string name="details">Perincian</string>
     <string name="stats">Perangkaan</string>
@@ -98,7 +96,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Memuat turun…</string>
     <string name="torrent_status_seeding">Sedang menyemai…</string>
-    <string name="torrent_status_paused">Dijeda</string>
+    <string name="torrent_status_paused">Berhenti</string>
     <string name="torrent_status_stopped">Berhenti</string>
     <string name="torrent_status_finished">Selesai</string>
     <string name="torrent_status_downloading_metadata">Memuat turun metadata…</string>

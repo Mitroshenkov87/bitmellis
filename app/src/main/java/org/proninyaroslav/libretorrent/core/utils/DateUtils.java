@@ -21,7 +21,7 @@ package org.proninyaroslav.libretorrent.core.utils;
 
 import android.content.Context;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 import java.util.Calendar;
 import java.util.Formatter;

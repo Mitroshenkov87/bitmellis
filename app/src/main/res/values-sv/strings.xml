@@ -36,8 +36,6 @@
     <string name="file">Fil</string>
     <string name="folder">Mapp</string>
     <string name="finished">Slutförd</string>
-    <string name="pause_all">Pausa alla</string>
-    <string name="resume_all">Återuppta alla</string>
     <string name="all">Alla</string>
     <string name="details">Detaljer</string>
     <string name="stats">Statistik</string>
@@ -118,7 +116,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Hämtar…</string>
     <string name="torrent_status_seeding">Distribuerar…</string>
-    <string name="torrent_status_paused">Pausad</string>
+    <string name="torrent_status_paused">Stoppad</string>
     <string name="torrent_status_stopped">Stoppad</string>
     <string name="torrent_status_checking">Kontrollerar…</string>
     <string name="torrent_status_finished">Slutförd</string>

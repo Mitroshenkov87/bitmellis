@@ -36,8 +36,6 @@
     <string name="file">Fayl</string>
     <string name="folder">Qovluq</string>
     <string name="finished">Bitdi</string>
-    <string name="pause_all">Hamısına fasilə ver</string>
-    <string name="resume_all">Hamısını davam etdir</string>
     <string name="all">Hamısı</string>
     <string name="details">Təfsilatlar</string>
     <string name="stats">Statistikalar</string>
@@ -141,7 +139,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Endirilir…</string>
     <string name="torrent_status_seeding">Yüklənir…</string>
-    <string name="torrent_status_paused">Fasilə verildi</string>
+    <string name="torrent_status_paused">Dayandırıldı</string>
     <string name="torrent_status_stopped">Dayandırıldı</string>
     <string name="torrent_status_checking">Yoxlanılır…</string>
     <string name="torrent_status_finished">Bitdi</string>

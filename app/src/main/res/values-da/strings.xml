@@ -30,8 +30,6 @@
     <string name="file">Fil</string>
     <string name="folder">Mappe</string>
     <string name="finished">Færdig</string>
-    <string name="pause_all">Pause alt</string>
-    <string name="resume_all">Genoptag alle</string>
     <string name="all">Alle</string>
     <string name="apply">Anvend</string>
     <string name="switch_on">Slå til</string>
@@ -50,7 +48,7 @@
     <string name="drawer_date_added_month">Måned</string>
     <string name="drawer_date_added_year">År</string>
     <string name="tags">Etiketter</string>
-    <string name="torrent_status_paused">Pauset</string>
+    <string name="torrent_status_paused">Stoppet</string>
     <string name="torrent_status_finished">Fuldført</string>
     <string name="manage_all_files_warning_dialog_title">Advarsel</string>
     <string name="torrent_comment">Kommentar</string>

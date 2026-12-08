@@ -23,7 +23,6 @@
     <string name="open_navigation_drawer">Отваряне на навигационното чекмедже</string>
     <string name="file">Файл</string>
     <string name="folder">Папка</string>
-    <string name="pause_all">Пауза на всички</string>
     <string name="all">Всички</string>
     <string name="details">Подробности</string>
     <string name="stats">Статистики</string>
@@ -93,7 +92,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Сваляне…</string>
     <string name="torrent_status_seeding">Споделяне…</string>
-    <string name="torrent_status_paused">На пауза</string>
+    <string name="torrent_status_paused">Спрян</string>
     <string name="torrent_status_stopped">Спрян</string>
     <string name="torrent_status_checking">Проверка…</string>
     <string name="torrent_status_finished">Завършен</string>
@@ -329,7 +328,6 @@
     <string name="close_navigation_drawer">Затваряне на чекмеджето за навигация</string>
     <string name="torrent_count_notify_template">%1$d ⬇ от %2$d</string>
     <string name="torrent_seeding_time">Време на споделяни</string>
-    <string name="resume_all">Възобновяване на всички</string>
     <string name="tag_deleting_failed">Не може да се изтрие етикет</string>
     <string name="unable_to_open_folder">Не може да се отвори избраната папка. Опитайте да изберете друга.</string>
     <string name="dialog_new_folder_title">Нова папка</string>

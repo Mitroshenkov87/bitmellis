@@ -36,8 +36,6 @@
     <string name="file">پرونده</string>
     <string name="folder">پوشه</string>
     <string name="finished">به پایان رسید</string>
-    <string name="pause_all">توقف همه</string>
-    <string name="resume_all">ادامه‌ همه</string>
     <string name="all">همه</string>
     <string name="details">جزئیات</string>
     <string name="stats">آمار</string>
@@ -141,7 +139,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">درحال دانلود …</string>
     <string name="torrent_status_seeding">درحال آپلود …</string>
-    <string name="torrent_status_paused">مکث شده</string>
+    <string name="torrent_status_paused">متوقف شده</string>
     <string name="torrent_status_stopped">متوقف شده</string>
     <string name="torrent_status_checking">درحال بررسی …</string>
     <string name="torrent_status_finished">به پایان رسید</string>

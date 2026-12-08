@@ -36,8 +36,6 @@
     <string name="file">ফাইল</string>
     <string name="folder">ফোল্ডার</string>
     <string name="finished">সমাপ্ত</string>
-    <string name="pause_all">সবকিছু বিরতি</string>
-    <string name="resume_all">সব শুরু করুন</string>
     <string name="all">সব</string>
     <string name="details">বিস্তারিত</string>
     <string name="stats">পরিসংখ্যান</string>
@@ -141,7 +139,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">ডাউনলোড হচ্ছে…</string>
     <string name="torrent_status_seeding">সিড হচ্ছে…</string>
-    <string name="torrent_status_paused">বিরতি</string>
+    <string name="torrent_status_paused">বন্ধ হয়েছে</string>
     <string name="torrent_status_stopped">বন্ধ হয়েছে</string>
     <string name="torrent_status_checking">পরীক্ষা করা হচ্ছে…</string>
     <string name="torrent_status_finished">সমাপ্ত</string>

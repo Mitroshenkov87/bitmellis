@@ -29,7 +29,6 @@
     <string name="menu">Meny</string>
     <string name="file">Fil</string>
     <string name="close_navigation_drawer">Lukk navigasjonsskuff</string>
-    <string name="pause_all">Sett alle på pause</string>
     <string name="all">Alle</string>
     <string name="details">Detaljar</string>
     <string name="apply">Bruk</string>
@@ -63,7 +62,7 @@
     <string name="error_template">Feil: %1$s</string>
     <string name="torrent_finished_notify">Torrent fullført</string>
     <string name="torrent_status_downloading">Laster ned …</string>
-    <string name="torrent_status_paused">Satt på pause</string>
+    <string name="torrent_status_paused">Stoppa</string>
     <string name="torrent_status_stopped">Stoppa</string>
     <string name="torrent_status_checking">Sjekker …</string>
     <string name="free_space">%1$s ledig</string>
@@ -165,7 +164,6 @@
     <string name="elapsed_time_format_h_mm_ss">%1$d t. %2$d m. %3$d s</string>
     <string name="refresh">Oppdatere</string>
     <string name="edit">Endre</string>
-    <string name="resume_all">Gjenoppta alle</string>
     <string name="elapsed_time_format_ss">%1$d s</string>
     <string name="folder">Mappe</string>
     <string name="finished">Fullført</string>

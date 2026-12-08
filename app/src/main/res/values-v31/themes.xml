@@ -13,6 +13,10 @@
         <item name="actionModeBackground">?attr/colorSurfaceContainer</item>
         <item name="materialSearchBarStyle">@style/Widget.App.SearchBar</item>
         <item name="appBarLayoutStyle">@style/Widget.App.AppBarLayout</item>
+        <item name="floatingActionButtonStyle">@style/Widget.App.FloatingActionButton.Honey</item>
+        <item name="floatingActionButtonPrimaryStyle">@style/Widget.App.FloatingActionButton.Honey</item>
+        <item name="extendedFloatingActionButtonStyle">@style/Widget.App.ExtendedFloatingActionButton.Honey</item>
+        <item name="extendedFloatingActionButtonPrimaryStyle">@style/Widget.App.ExtendedFloatingActionButton.Honey</item>
         <item name="preferenceTheme">@style/App.PreferenceThemeOverlay</item>
     </style>
     <style name="AppTheme" parent="DynamicColorsBaseTheme"/>

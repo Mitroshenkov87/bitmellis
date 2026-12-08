@@ -33,10 +33,10 @@ jobs:
         with:
           abi: ${{ matrix.abi }}
           # Secrets are empty for pull requests from forks -> debug-signed build.
-          keystore-base64: ${{ secrets.SITETORRENT_KEYSTORE_BASE64 }}
-          keystore-password: ${{ secrets.SITETORRENT_KEYSTORE_PASSWORD }}
-          key-alias: ${{ secrets.SITETORRENT_KEY_ALIAS }}
-          key-password: ${{ secrets.SITETORRENT_KEY_PASSWORD }}
+          keystore-base64: ${{ secrets.BITMELLIS_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.BITMELLIS_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.BITMELLIS_KEY_ALIAS }}
+          key-password: ${{ secrets.BITMELLIS_KEY_PASSWORD }}
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Rename APK
@@ -47,19 +47,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp "${APK}" "dist/sitetorrent-${ABI}.apk"
-          echo "path=dist/sitetorrent-${ABI}.apk" >> "${GITHUB_OUTPUT}"
+          cp "${APK}" "dist/bitmellis-${ABI}.apk"
+          echo "path=dist/bitmellis-${ABI}.apk" >> "${GITHUB_OUTPUT}"
           {
-            echo "### sitetorrent-${ABI}.apk"
-            echo "- size: $(du -h "dist/sitetorrent-${ABI}.apk" | cut -f1)"
+            echo "### bitmellis-${ABI}.apk"
+            echo "- size: $(du -h "dist/bitmellis-${ABI}.apk" | cut -f1)"
             echo "- release key: ${{ steps.build.outputs.signed-with-release-key }}"
-            echo "- sha256: \`$(sha256sum "dist/sitetorrent-${ABI}.apk" | cut -d' ' -f1)\`"
+            echo "- sha256: \`$(sha256sum "dist/bitmellis-${ABI}.apk" | cut -d' ' -f1)\`"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: sitetorrent-${{ matrix.abi }}.apk
+          name: bitmellis-${{ matrix.abi }}.apk
           path: ${{ steps.rename.outputs.path }}
           if-no-files-found: error
           compression-level: 0

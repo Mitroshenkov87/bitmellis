@@ -30,9 +30,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.data.PeerInfo;
-import org.proninyaroslav.libretorrent.databinding.ItemPeersListBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemPeersListBinding;
 import org.proninyaroslav.libretorrent.ui.Selectable;
 
 import java.util.Collections;

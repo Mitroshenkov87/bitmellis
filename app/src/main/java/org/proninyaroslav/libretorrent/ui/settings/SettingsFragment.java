@@ -35,8 +35,8 @@ import androidx.navigation.fragment.AbstractListDetailFragment;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.slidingpanelayout.widget.SlidingPaneLayout;
 
-import org.proninyaroslav.libretorrent.R;
-import org.proninyaroslav.libretorrent.databinding.FragmentSettingsHeaderBinding;
+import com.mitroshenkov.bitmellis.R;
+import com.mitroshenkov.bitmellis.databinding.FragmentSettingsHeaderBinding;
 import org.proninyaroslav.libretorrent.ui.settings.pages.AppearanceSettingsFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.settings.pages.BehaviorSettingsFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.settings.pages.FeedSettingsFragmentDirections;

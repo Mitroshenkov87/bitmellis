@@ -32,8 +32,8 @@ import androidx.fragment.app.DialogFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 
-import org.proninyaroslav.libretorrent.R;
-import org.proninyaroslav.libretorrent.databinding.DialogTextInputBinding;
+import com.mitroshenkov.bitmellis.R;
+import com.mitroshenkov.bitmellis.databinding.DialogTextInputBinding;
 
 public class EditTorrentNameDialog extends DialogFragment {
     public static final String KEY_RESULT_NAME = "name";

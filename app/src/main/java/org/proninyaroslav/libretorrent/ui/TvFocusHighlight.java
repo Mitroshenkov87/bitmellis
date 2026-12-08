@@ -34,7 +34,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.color.MaterialColors;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 /** A single focus outline, independent of each widget's checked/selected styling. */
 public final class TvFocusHighlight extends Drawable implements ViewTreeObserver.OnPreDrawListener {

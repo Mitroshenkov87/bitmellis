@@ -26,7 +26,8 @@
             android:layout_marginEnd="12dp"
             android:checkable="true"
             android:padding="12dp"
-            app:icon="@drawable/pause_button_selector" />
+            android:contentDescription="@string/torrent_stop"
+            app:icon="@drawable/start_stop_button_selector" />
 
         <LinearLayout
             android:id="@+id/info"

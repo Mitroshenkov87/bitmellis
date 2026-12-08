@@ -32,7 +32,7 @@ import androidx.preference.PreferenceManager;
 import com.squareup.moshi.Moshi;
 import com.squareup.moshi.adapters.PolymorphicJsonAdapterFactory;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.data.preferences.PrefTheme;
 import org.proninyaroslav.libretorrent.core.system.FileSystemFacade;
 import org.proninyaroslav.libretorrent.core.system.SystemFacadeHelper;
@@ -56,7 +56,7 @@ public class SettingsRepositoryImpl implements SettingsRepository {
         static final boolean vibrationNotify = true;
         static final PrefTheme theme = new PrefTheme.Dark();
         static final String locale = "system";
-        static final boolean dynamicColors = true;
+        static final boolean dynamicColors = false; // BitMellis: brand honey palette by default
 
         static int ledIndicatorColorNotify(@NonNull Context context) {
             return ContextCompat.getColor(context, R.color.branding_color);

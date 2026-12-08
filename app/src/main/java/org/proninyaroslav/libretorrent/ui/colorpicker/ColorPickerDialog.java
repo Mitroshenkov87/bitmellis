@@ -31,8 +31,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.skydoves.colorpickerview.flag.FlagMode;
 import com.skydoves.colorpickerview.listeners.ColorEnvelopeListener;
 
-import org.proninyaroslav.libretorrent.R;
-import org.proninyaroslav.libretorrent.databinding.DialogColorPickerBinding;
+import com.mitroshenkov.bitmellis.R;
+import com.mitroshenkov.bitmellis.databinding.DialogColorPickerBinding;
 
 public class ColorPickerDialog extends DialogFragment {
     public static final String KEY_RESULT_COLOR = "color";

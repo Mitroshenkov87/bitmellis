@@ -39,10 +39,10 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.google.android.material.snackbar.Snackbar;
 
 import org.proninyaroslav.libretorrent.MainActivity;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.core.utils.WindowInsetsSide;
-import org.proninyaroslav.libretorrent.databinding.FragmentFeedItemsBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentFeedItemsBinding;
 import org.proninyaroslav.libretorrent.ui.NavBarFragmentDirections;
 
 import io.reactivex.rxjava3.core.Flowable;

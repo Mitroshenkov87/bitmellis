@@ -26,8 +26,6 @@
     <string name="file">File</string>
     <string name="folder">Carpeta</string>
     <string name="finished">Acabat</string>
-    <string name="pause_all">Pausa-ho tot</string>
-    <string name="resume_all">Reprèn-ho tot</string>
     <string name="details">Detalls</string>
     <string name="stats">Estadístiques</string>
     <string name="filters">Filtres</string>
@@ -113,7 +111,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">S’està baixant…</string>
     <string name="torrent_status_seeding">Sembrant…</string>
-    <string name="torrent_status_paused">En pausa</string>
+    <string name="torrent_status_paused">Aturat</string>
     <string name="torrent_status_stopped">Aturat</string>
     <string name="torrent_status_checking">S’està comprovant…</string>
     <string name="torrent_status_finished">Finalitzat</string>

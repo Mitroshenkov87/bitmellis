@@ -44,13 +44,13 @@ import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.tabs.TabLayoutMediator;
 
 import org.proninyaroslav.libretorrent.MainActivity;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.exception.UnknownUriException;
 import org.proninyaroslav.libretorrent.core.model.data.TorrentInfo;
 import org.proninyaroslav.libretorrent.core.model.data.TorrentStateCode;
 import org.proninyaroslav.libretorrent.core.model.data.entity.Torrent;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.FragmentTorrentDetailsBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentTorrentDetailsBinding;
 import org.proninyaroslav.libretorrent.ui.NavBarFragment;
 import org.proninyaroslav.libretorrent.ui.NavBarFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.TvNavigation;
@@ -246,8 +246,8 @@ public class TorrentDetailsFragment extends Fragment {
                     }
                     if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
                         if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                            View pause = binding.appBar.findViewById(R.id.pause_resume_torrent_menu);
-                            return pause != null && pause.requestFocus();
+                            View first = binding.appBar.findViewById(R.id.delete_torrent_menu);
+                            return first != null && first.requestFocus();
                         }
                         return true;
                     }
@@ -268,9 +268,7 @@ public class TorrentDetailsFragment extends Fragment {
                 activity.getOnBackPressedDispatcher().onBackPressed());
         binding.appBar.setOnMenuItemClickListener((item) -> {
             int itemId = item.getItemId();
-            if (itemId == R.id.pause_resume_torrent_menu) {
-                viewModel.pauseResumeTorrent();
-            } else if (itemId == R.id.delete_torrent_menu) {
+            if (itemId == R.id.delete_torrent_menu) {
                 deleteTorrentDialog();
             } else if (itemId == R.id.force_recheck_torrent_menu) {
                 viewModel.forceRecheckTorrent();
@@ -352,8 +350,6 @@ public class TorrentDetailsFragment extends Fragment {
     private void handleTorrentInfo(Pair<Torrent, TorrentInfo> info) {
         Torrent torrent = info.first;
         TorrentInfo ti = info.second;
-        TorrentInfo oldTi = viewModel.info.getTorrentInfo();
-        boolean alreadyPaused = oldTi != null && oldTi.stateCode == TorrentStateCode.PAUSED;
 
         viewModel.updateInfo(torrent, ti);
 
@@ -365,11 +361,6 @@ public class TorrentDetailsFragment extends Fragment {
             invalidateMenu();
         }
         downloadingMetadata = torrent.downloadingMetadata;
-
-        if (ti.stateCode == TorrentStateCode.PAUSED || alreadyPaused) {
-            /* Redraw pause/resume menu */
-            invalidateMenu();
-        }
     }
 
     private final ViewPager2.OnPageChangeCallback viewPagerListener = new ViewPager2.OnPageChangeCallback() {
@@ -393,16 +384,7 @@ public class TorrentDetailsFragment extends Fragment {
     private void invalidateMenu() {
         var menu = binding.appBar.getMenu();
 
-        MenuItem pauseResume = menu.findItem(R.id.pause_resume_torrent_menu);
         Torrent torrent = viewModel.info.getTorrent();
-        TorrentInfo ti = viewModel.info.getTorrentInfo();
-        if (torrent == null || ti == null || ti.stateCode != TorrentStateCode.PAUSED) {
-            pauseResume.setTitle(R.string.pause_torrent);
-            pauseResume.setIcon(R.drawable.ic_pause_24px);
-        } else {
-            pauseResume.setTitle(R.string.resume_torrent);
-            pauseResume.setIcon(R.drawable.ic_play_arrow_24px);
-        }
 
         MenuItem saveTorrentFile = menu.findItem(R.id.save_torrent_file_menu);
         saveTorrentFile.setVisible(torrent == null || !torrent.downloadingMetadata);

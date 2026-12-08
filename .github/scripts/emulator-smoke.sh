@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SiteTorrent emulator smoke test.
+# BitMellis emulator smoke test.
 #
 # Usage: emulator-smoke.sh <apk> <profile> [out-dir]
 #
@@ -9,18 +9,22 @@
 #                                -> 01b-shell, 01c-shell-portrait, 01d-shell-landscape
 #   b) open https://example.org  -> 02-site-<profile>.png
 #   c) add Big Buck Bunny        -> 03-add-screen, 03-added
-#      c2) the new torrent is listed PAUSED (no auto-start, "Start download"
-#      unchecked by default); the row's play button (pause_button) starts it
+#      c2) the new torrent is listed STOPPED (no auto-start, "Start download"
+#      unchecked by default); the row's Start button (id pause_button,
+#      desc "Start") starts it (desc becomes "Stop")
 #   d) wait for downloaded bytes -> 04-downloading
-#   d2) global play/pause FAB (id global_toggle_fab): green "Pause all
-#      torrents" while running -> tap -> red "Resume all torrents", row
-#      paused -> tap -> running again -> 04b-global-running, 04c-global-paused
+#   d2) global Start/Stop FAB (id global_toggle_fab): green "Stop all" while
+#      anything downloads -> tap -> red "Start all", row 'Start' -> tap ->
+#      downloading again -> 04b-global-running, 04c-global-stopped
 #   e) play while downloading    -> 05-playing, 05c-player-landscape
 #      (stream server, started right after the first bytes arrived)
-#   g) pause torrent (while still downloading), then resume -> 07-paused
+#      e2) the player is closed (Back / close, verified by a dump) and the
+#      Downloads list is visible again
+#   g) stop torrent (while still downloading), then start it -> 07-stopped
 #   f) rotate shell              -> 06-landscape, 06b-portrait,
 #      06c-downloads-landscape (torrent in the list), 06d-site-landscape;
-#      Settings reachable from the torrent list's top bar (gear, id settings_menu)
+#      f) settings: the gear (id settings_menu) in the torrent list's top bar
+#      opens Settings (hard PASS/FAIL) -> 09-settings
 #   h) wait for completion, Library lists the file, play it from there
 #                                -> 05b-library, 05d-library-playing
 #   i) BitTorrent v2: a synthetic v2-only (urn:btmh) and a hybrid (btih+btmh)
@@ -47,10 +51,10 @@
 #
 # System "isn't responding"/"has stopped" dialogs of OTHER apps (e.g. the
 # Pixel Launcher on a cold emulator) are dismissed ("Wait"/"Close app") and
-# logged; only dialogs naming SiteTorrent count as an app crash/ANR.
+# logged; only dialogs naming BitMellis count as an app crash/ANR.
 #
 # Environment overrides:
-#   PKG              application id (default: read from the APK, else com.mitroshenkov.sitetorrent)
+#   PKG              application id (default: read from the APK, else com.mitroshenkov.bitmellis)
 #   TORRENT_URL      .torrent to add (default: Big Buck Bunny from webtorrent.io)
 #   DOWNLOAD_WAIT    seconds to wait for downloaded bytes (default 180)
 #   PLAY_WAIT        seconds to wait for the player overlay + rendering (default 60)
@@ -65,14 +69,14 @@ TORRENT_URL="${TORRENT_URL:-https://webtorrent.io/torrents/big-buck-bunny.torren
 DOWNLOAD_WAIT="${DOWNLOAD_WAIT:-180}"
 PLAY_WAIT="${PLAY_WAIT:-60}"
 COMPLETE_WAIT="${COMPLETE_WAIT:-420}"
-DEFAULT_PKG="com.mitroshenkov.sitetorrent"
+DEFAULT_PKG="com.mitroshenkov.bitmellis"
 SHELL_ACTIVITY="org.proninyaroslav.libretorrent.ui.shell.MainShellActivity"
 TORRENT_NAME_RE='Big Buck Bunny'
 VIDEO_RE='\.(mp4|m4v|mkv|webm|avi|mov)$'
 DEVICE_TORRENT="/sdcard/Download/big-buck-bunny.torrent"
 SITE_URL="https://example.org"
 
-APP_LABEL="${APP_LABEL:-SiteTorrent}"
+APP_LABEL="${APP_LABEL:-BitMellis}"
 # Crash dialogs: ACRA activity/dialog and its message. System crash/ANR
 # dialogs (android:id/aerr_*) are checked separately: they count only when the
 # title (android:id/alertTitle) names ${APP_LABEL}.
@@ -519,7 +523,7 @@ finish() {
   local full="${OUT}/logcat-full-${PROFILE}.txt" pid
   set_orientation natural
   a logcat -d -v threadtime > "${full}" || true
-  grep -Ei "${PKG}|libretorrent|sitetorrent|GeckoView|Gecko|VLC|libtorrent|AndroidRuntime|ACRA|DEBUG *:" \
+  grep -Ei "${PKG}|libretorrent|bitmellis|GeckoView|Gecko|VLC|libtorrent|AndroidRuntime|ACRA|DEBUG *:" \
     "${full}" > "${logcat}" 2>/dev/null || true
   a logcat -d -b crash -v threadtime > "${crashes}" || true
   if grep -h -A4 "FATAL EXCEPTION" "${crashes}" "${full}" 2>/dev/null | grep -q "Process: ${PKG}" \
@@ -531,7 +535,7 @@ finish() {
   else
     record "crash scan" PASS "no FATAL exception for ${PKG}"
   fi
-  grep -h "SiteTorrentIntent" "${full}" > "${OUT}/intent-trace-${PROFILE}.txt" 2>/dev/null || true
+  grep -h "BitMellisIntent" "${full}" > "${OUT}/intent-trace-${PROFILE}.txt" 2>/dev/null || true
   [ "${FOREIGN_DIALOGS}" -gt 0 ] && log "dismissed ${FOREIGN_DIALOGS} crash/ANR dialog(s) of other apps"
   gzip -f -9 "${full}" || true
   pid="$(app_pid)"
@@ -679,7 +683,7 @@ step_a() {
 step_a
 
 if [ "${LAUNCH_OK}" -ne 1 ]; then
-  for s in "b) site" "c) add torrent" "d) downloading" "e) play" "g) pause" "f) rotate" "h) library"; do
+  for s in "b) site" "c) add torrent" "d) downloading" "e) play" "g) stop" "f) rotate" "h) library"; do
     record "${s}" FAIL "skipped: launch failed"
   done
   finish
@@ -781,14 +785,14 @@ PY
 
 ADD_Q='id:add_button || text:Add'
 ROW_Q="id:name && contains:${TORRENT_NAME_RE}"
-# Row play/pause button (content-desc "Pause"/"Resume").
-PAUSE_Q="id:pause_button && text:Pause"
-RESUMED_Q="id:pause_button && text:Resume"
+# Row Start/Stop button (view id pause_button, content-desc "Start"/"Stop").
+STOP_Q="id:pause_button && text:Stop"
+START_Q="id:pause_button && text:Start"
 
-# Logcat lines of the app's torrent-intent route (Log tag SiteTorrentIntent).
+# Logcat lines of the app's torrent-intent route (Log tag BitMellisIntent).
 intent_trace() {
-  a logcat -d -s SiteTorrentIntent:I | tr -d '\r' | grep -v '^-----' | tail -n "${1:-6}" \
-    | sed -E 's/^.*SiteTorrentIntent: *//' | tr '\n' ';' | cut -c1-400
+  a logcat -d -s BitMellisIntent:I | tr -d '\r' | grep -v '^-----' | tail -n "${1:-6}" \
+    | sed -E 's/^.*BitMellisIntent: *//' | tr '\n' ';' | cut -c1-400
 }
 
 # content:// URI of the pushed .torrent via MediaStore (no app provider
@@ -889,31 +893,31 @@ step_c() {
   start_added_torrent
 }
 
-# c2) No auto-start: the new row shows its play button ("Resume") and is not
-# downloading; tapping it starts the torrent (button turns into "Pause").
+# c2) No auto-start: the new row shows its Start button ("Start") and is not
+# downloading; tapping it starts the torrent (button turns into "Stop").
 start_added_torrent() {
   local st end ok=0
   sleep 2
   dump_ui; st="$(row_status)"
-  if find_node "${RESUMED_Q}" > /dev/null; then
-    record "c2) added paused" PASS "new torrent waits for the user (row button 'Resume'); row: ${st:0:160}"
-  elif find_node "${PAUSE_Q}" > /dev/null; then
-    record "c2) added paused" FAIL "torrent started on its own after adding (row button 'Pause'); row: ${st:0:160}"
+  if find_node "${START_Q}" > /dev/null; then
+    record "c2) added stopped" PASS "new torrent waits for the user (row button 'Start'); row: ${st:0:160}"
+  elif find_node "${STOP_Q}" > /dev/null; then
+    record "c2) added stopped" FAIL "torrent started on its own after adding (row button 'Stop'); row: ${st:0:160}"
     return 0
   else
-    record "c2) added paused" FAIL "row play/pause button (id:pause_button) not found; row: ${st:0:160}"
+    record "c2) added stopped" FAIL "row Start/Stop button (id:pause_button) not found; row: ${st:0:160}"
     return 1
   fi
-  tap_node "${RESUMED_Q}" || { record "c3) start from row" FAIL "row play button disappeared before tap"; return 1; }
+  tap_node "${START_Q}" || { record "c3) start from row" FAIL "row Start button disappeared before tap"; return 1; }
   end=$((SECONDS + 15))
   while [ "${SECONDS}" -lt "${end}" ]; do
-    if ui_has "${PAUSE_Q}"; then ok=1; break; fi
+    if ui_has "${STOP_Q}"; then ok=1; break; fi
     sleep 2
   done
   if [ "${ok}" -eq 1 ]; then
-    record "c3) start from row" PASS "row play button started the torrent (now 'Pause')"
+    record "c3) start from row" PASS "row Start button started the torrent (now 'Stop')"
   else
-    record "c3) start from row" FAIL "tapped the row play button, row did not switch to 'Pause': $(row_status | cut -c1-160)"
+    record "c3) start from row" FAIL "tapped the row Start button, row did not switch to 'Stop': $(row_status | cut -c1-160)"
   fi
 }
 step_c
@@ -964,14 +968,14 @@ step_d() {
 step_d
 
 # ---------------------------------------------------------------------------
-# d2) global play/pause FAB next to "+": running = green + pause icon
-#     ("Pause all torrents"), global pause = red + play icon ("Resume all
-#     torrents"). Colour is checked via the screenshots; the state via the
+# d2) global Start/Stop FAB next to "+": while anything downloads = green +
+#     stop icon ("Stop all"); everything stopped = red + download icon
+#     ("Start all"). Colour is checked via the screenshots; the state via the
 #     content-desc and the row button.
 # ---------------------------------------------------------------------------
 GLOBAL_Q='id:global_toggle_fab || tag:global_toggle_fab'
-GLOBAL_RUNNING_Q='id:global_toggle_fab && text:Pause all torrents'
-GLOBAL_PAUSED_Q='id:global_toggle_fab && text:Resume all torrents'
+GLOBAL_RUNNING_Q='id:global_toggle_fab && text:Stop all'
+GLOBAL_STOPPED_Q='id:global_toggle_fab && text:Start all'
 
 wait_ui() { # wait_ui <query> <seconds> (no dialog handling, short polls)
   local end=$((SECONDS + $2))
@@ -992,32 +996,32 @@ step_d2() {
   fi
   if ! ui_has "${GLOBAL_RUNNING_Q}"; then
     shot 04b-global-running
-    record "d2) global toggle" FAIL "global FAB not in the running state ('Pause all torrents'): $(id_texts global_toggle_fab | head -n 1)"
+    record "d2) global toggle" FAIL "global FAB not in the running state ('Stop all'): $(id_texts global_toggle_fab | head -n 1)"
     # Leave it running for the next steps.
-    ui_has "${GLOBAL_PAUSED_Q}" && tap_node "${GLOBAL_PAUSED_Q}" && sleep 3
+    ui_has "${GLOBAL_STOPPED_Q}" && tap_node "${GLOBAL_STOPPED_Q}" && sleep 3
     return 1
   fi
   shot 04b-global-running
   tap_node "${GLOBAL_RUNNING_Q}"
-  if wait_ui "${GLOBAL_PAUSED_Q}" 10 && wait_ui "${RESUMED_Q}" 15; then
-    shot 04c-global-paused
-    record "d2) global pause" PASS "FAB -> 'Resume all torrents' (red/play), row paused ('Resume')"
+  if wait_ui "${GLOBAL_STOPPED_Q}" 10 && wait_ui "${START_Q}" 15; then
+    shot 04c-global-stopped
+    record "d2) global stop" PASS "FAB -> 'Start all' (red/download), row stopped ('Start')"
   else
-    shot 04c-global-paused
-    record "d2) global pause" FAIL "after tapping the FAB: $(id_texts global_toggle_fab | head -n 1); row: $(row_status | cut -c1-140)"
+    shot 04c-global-stopped
+    record "d2) global stop" FAIL "after tapping the FAB: $(id_texts global_toggle_fab | head -n 1); row: $(row_status | cut -c1-140)"
   fi
-  if ui_has "${GLOBAL_PAUSED_Q}"; then
-    tap_node "${GLOBAL_PAUSED_Q}"
-    if wait_ui "${GLOBAL_RUNNING_Q}" 10 && wait_ui "${PAUSE_Q}" 15; then
-      record "d2) global resume" PASS "FAB -> 'Pause all torrents' (green/pause), row running ('Pause')"
+  if ui_has "${GLOBAL_STOPPED_Q}"; then
+    tap_node "${GLOBAL_STOPPED_Q}"
+    if wait_ui "${GLOBAL_RUNNING_Q}" 10 && wait_ui "${STOP_Q}" 15; then
+      record "d2) global start" PASS "FAB -> 'Stop all' (green/stop), row downloading ('Stop')"
     else
-      record "d2) global resume" FAIL "after tapping again: $(id_texts global_toggle_fab | head -n 1); row: $(row_status | cut -c1-140)"
+      record "d2) global start" FAIL "after tapping again: $(id_texts global_toggle_fab | head -n 1); row: $(row_status | cut -c1-140)"
     fi
   else
-    record "d2) global resume" FAIL "FAB not in the paused state, resume not tested"
+    record "d2) global start" FAIL "FAB not in the stopped state, Start all not tested"
   fi
   # Make sure the torrent keeps downloading for e)/g)/h).
-  ui_has "${RESUMED_Q}" && tap_node "${RESUMED_Q}" && sleep 2
+  ui_has "${START_Q}" && tap_node "${START_Q}" && sleep 2
   ensure_app "d2) global toggle (after)" || true
 }
 step_d2
@@ -1128,25 +1132,61 @@ wait_player() {
   return 1
 }
 
-# Close the expanded or minimised player (controls auto-hide: tap to show).
+# player_expanded: the full-screen player overlay (Compose tag) is in the dump.
+player_expanded() { ui_has "${PLAYER_Q}"; }
+
+# Close the expanded and the minimised player, verified by uiautomator dumps.
+# 1) Back (the app minimises the expanded player on Back, whatever screen is
+#    behind it) until the overlay is gone; 2) if Back did not do it, show the
+#    auto-hidden controls with a tap and press minimise/close; 3) close the
+#    mini-player strip. Returns 1 if anything of the player is still shown.
 close_player() {
-  local size w h
-  if ui_has "${PLAYER_Q}"; then
-    if ! tap_node "tag:player_close"; then
+  local i size w h
+  for i in 1 2 3 4; do
+    dismiss_system_dialogs
+    player_expanded || break
+    if [ "${i}" -le 2 ]; then
+      log "close_player: Back #${i} (expanded player shown)"
+      ash input keyevent KEYCODE_BACK
+    else
       size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
       w="${size%x*}"; h="${size#*x}"
       ash input tap $((w / 2)) $((h / 2)); sleep 1
-      tap_node "tag:player_close" || { ash input keyevent KEYCODE_BACK; sleep 2; }
+      tap_node "tag:player_minimise" || tap_node "tag:player_close" || true
     fi
     sleep 2
+  done
+  if player_expanded; then
+    log "close_player: expanded player still shown after Back/minimise"
+    return 1
   fi
-  ui_has "tag:mini_player_close" && tap_node "tag:mini_player_close"
-  sleep 1
+  for i in 1 2; do
+    ui_has "tag:mini_player_close" || break
+    tap_node "tag:mini_player_close"; sleep 2
+  done
   if ui_has "${PLAYER_Q} || tag:mini_player_bar"; then
-    log "player still shown after close attempts"
+    log "close_player: player still shown after close attempts"
     return 1
   fi
   PLAYER_OPEN=0
+  return 0
+}
+
+# e2/g precondition: no player on screen and the Downloads list is visible.
+# Records "<label>" PASS/FAIL; returns 1 if the list is not reachable.
+ensure_list_clear() {
+  local label="$1"
+  close_player || true
+  if player_expanded; then
+    shot "${2:-07-stopped}"
+    record "${label}" FAIL "expanded player still covers the screen after Back x2 + minimise"
+    return 1
+  fi
+  if ! to_torrent_list; then
+    record "${label}" FAIL "Downloads torrent list not visible (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
+    return 1
+  fi
+  record "${label}" PASS "player closed, Downloads list visible"
   return 0
 }
 
@@ -1188,53 +1228,56 @@ step_e() {
     fi
     set_orientation natural
     dismiss_system_dialogs
+    sleep 2
   fi
-  close_player || true
+  ensure_list_clear "e2) close player" || true
 }
 step_e
 
 # ---------------------------------------------------------------------------
-# g) pause the torrent (while it is still downloading, if possible), then
-#    resume it so it can finish for the Library step
+# g) stop the torrent (while it is still downloading, if possible), then
+#    start it again so it can finish for the Library step
 # ---------------------------------------------------------------------------
 step_g() {
   local st before
-  [ "${PLAYER_OPEN}" -eq 1 ] && close_player
-  ensure_app "g) pause" || { record "g) pause" FAIL "skipped: app not healthy"; shot 07-paused; return 1; }
-  to_torrent_list || true
-  if ui_has "${RESUMED_Q}"; then
-    record "g) pause" FAIL "torrent was already paused before the step (Resume shown)"
-    shot 07-paused
-    tap_node "${RESUMED_Q}" || true
+  ensure_app "g) stop" || { record "g) stop" FAIL "skipped: app not healthy"; shot 07-stopped; return 1; }
+  if ! { close_player && to_torrent_list; }; then
+    shot 07-stopped
+    record "g) stop" FAIL "Downloads list not visible before the step (player shown: $(player_expanded && echo expanded || echo no))"
     return 1
   fi
-  if ui_has "${PLAYER_Q} || tag:mini_player_bar"; then
-    log "player still covers the list before pausing"
+  if ui_has "${START_Q}"; then
+    record "g) stop" FAIL "torrent was already stopped before the step (Start shown)"
+    shot 07-stopped
+    tap_node "${START_Q}" || true
+    return 1
   fi
   dump_ui; before="$(row_status)"
-  if tap_node "${PAUSE_Q}"; then
+  if tap_node "${STOP_Q}"; then
     local end=$((SECONDS + 15)) ok=0
     while [ "${SECONDS}" -lt "${end}" ]; do
-      if ui_has "${RESUMED_Q}"; then ok=1; break; fi
+      if ui_has "${START_Q}"; then ok=1; break; fi
       sleep 2
     done
     st="$(row_status)"
-    shot 07-paused
-    if [ "${ok}" -eq 1 ]; then
-      record "g) pause" PASS "Pause tapped; row button now 'Resume'; before: ${before:0:110}; after: ${st:0:110}"
+    shot 07-stopped
+    if [ "${ok}" -eq 1 ] && printf '%s' "${st}" | grep -q 'status=Stopped'; then
+      record "g) stop" PASS "Stop tapped; row button now 'Start', status Stopped; before: ${before:0:110}; after: ${st:0:110}"
+    elif [ "${ok}" -eq 1 ]; then
+      record "g) stop" FAIL "row button now 'Start' but status text is not 'Stopped'; after: ${st:0:140}"
     else
-      record "g) pause" FAIL "Pause tapped but row did not switch to 'Resume'; before: ${before:0:110}; after: ${st:0:110}"
+      record "g) stop" FAIL "Stop tapped but row did not switch to 'Start'; before: ${before:0:110}; after: ${st:0:110}"
     fi
-    # Resume so the download completes for the Library step.
+    # Start again so the download completes for the Library step.
     if [ "${ok}" -eq 1 ]; then
-      tap_node "${RESUMED_Q}" && sleep 3
-      ui_has "${PAUSE_Q}" && log "resumed: $(row_status)" || log "resume not confirmed: $(row_status)"
+      tap_node "${START_Q}" && sleep 3
+      ui_has "${STOP_Q}" && log "started again: $(row_status)" || log "start not confirmed: $(row_status)"
     fi
   else
-    shot 07-paused
-    record "g) pause" FAIL "Pause control (id:pause_button, 'Pause') not found"
+    shot 07-stopped
+    record "g) stop" FAIL "Stop control (id:pause_button, 'Stop') not found; row: $(row_status | cut -c1-140)"
   fi
-  ensure_app "g) pause (after)" || true
+  ensure_app "g) stop (after)" || true
 }
 step_g
 
@@ -1256,16 +1299,23 @@ landscape_shot() {
 # a gear in its top bar (menu item settings_menu), RSS is in its overflow.
 SETTINGS_Q='id:settings_menu || text:Settings && in:search_bar'
 check_settings_reachable() {
-  to_torrent_list || true
+  close_player > /dev/null 2>&1 || true
+  if ! to_torrent_list; then
+    shot 09-settings
+    record "f) settings" FAIL "Downloads torrent list not visible, Settings gear not reachable"
+    return 1
+  fi
   if ! tap_node "${SETTINGS_Q}"; then
-    record "f) settings" WARN "Settings gear (id:settings_menu) not found in the Downloads top bar"
+    shot 09-settings
+    record "f) settings" FAIL "Settings gear (id:settings_menu) not found in the Downloads top bar"
     return 1
   fi
   sleep 3
+  shot 09-settings
   if ui_has "text:Settings" && ! ui_has "id:search_bar"; then
     record "f) settings" PASS "Settings opened from the Downloads top bar"
   else
-    record "f) settings" WARN "tapped the Settings gear, settings screen not confirmed (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
+    record "f) settings" FAIL "tapped the Settings gear, settings screen not confirmed (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
   fi
   ash input keyevent KEYCODE_BACK; sleep 2
   to_torrent_list > /dev/null 2>&1 || true
@@ -1274,6 +1324,7 @@ check_settings_reachable() {
 step_f() {
   local problem
   ensure_app "f) rotate" || { record "f) rotate" FAIL "skipped: app not healthy"; return 1; }
+  close_player > /dev/null 2>&1 || true
   set_orientation landscape
   shot 06-landscape
   set_orientation portrait
@@ -1291,7 +1342,11 @@ step_f() {
       ;;
     *) record "f) rotate" FAIL "after rotation: ${problem}" ;;
   esac
-  [ -z "${problem}" ] && check_settings_reachable
+  if [ -z "${problem}" ]; then
+    check_settings_reachable
+  else
+    record "f) settings" FAIL "skipped: app not healthy after rotation"
+  fi
 }
 step_f
 
@@ -1310,8 +1365,8 @@ wait_complete() {
         log "download complete: ${st}"
         return 0
       fi
-      # Resume if the torrent was left paused.
-      find_node "${RESUMED_Q}" > /dev/null && tap_node "${RESUMED_Q}"
+      # Start it if the torrent was left stopped.
+      find_node "${START_Q}" > /dev/null && tap_node "${START_Q}"
     fi
     dismiss_system_dialogs
     ui_has "${ROW_Q}" || go_section Downloads > /dev/null 2>&1
@@ -1324,6 +1379,7 @@ wait_complete() {
 step_h() {
   local complete=0
   ensure_app "h) library" || { record "h) library" FAIL "skipped: app not healthy"; return 1; }
+  close_player > /dev/null 2>&1 || true
   wait_complete && complete=1
   go_section Library || true
   sleep 3
@@ -1380,10 +1436,10 @@ probe_magnet() { # probe_magnet <label> <magnet> <dn> <shot>
 
 step_i() {
   probe_magnet "i) v2-only magnet" \
-    "magnet:?xt=urn:btmh:1220${V2_HASH}&dn=sitetorrent-v2-probe" sitetorrent-v2-probe 08-v2-magnet
+    "magnet:?xt=urn:btmh:1220${V2_HASH}&dn=bitmellis-v2-probe" bitmellis-v2-probe 08-v2-magnet
   probe_magnet "i) hybrid magnet" \
-    "magnet:?xt=urn:btih:${V1_HASH}&xt=urn:btmh:1220${V2B_HASH}&dn=sitetorrent-hybrid-probe" \
-    sitetorrent-hybrid-probe 08b-hybrid-magnet
+    "magnet:?xt=urn:btih:${V1_HASH}&xt=urn:btmh:1220${V2B_HASH}&dn=bitmellis-hybrid-probe" \
+    bitmellis-hybrid-probe 08b-hybrid-magnet
 }
 step_i
 

@@ -19,8 +19,6 @@
     <string name="open_navigation_drawer">تووڵی ڕێنوێنی بکەرەوە</string>
     <string name="close_navigation_drawer">تووڵی ڕێنوێنی دابخە</string>
     <string name="file">پەڕگە</string>
-    <string name="pause_all">هەمووی ڕابگرە</string>
-    <string name="resume_all">هەمووی دەستپێبکەرەوە</string>
     <string name="details">وردەکارییەکان</string>
     <string name="stats">ئامارەکان</string>
     <string name="filters">پاڵێوەرەکان</string>
@@ -127,7 +125,7 @@
     <string name="torrent_move_fail">نەتواندرا تۆرێنتەکە بگوازرێتەوە</string>
     <string name="download_counter_template">%1$s/%2$s (%3$d٪٪)</string>
     <string name="peers_template">%1$d/%2$d</string>
-    <string name="torrent_status_paused">ڕاگیرا</string>
+    <string name="torrent_status_paused">وەستێندرا</string>
     <string name="torrent_status_stopped">وەستێندرا</string>
     <string name="torrent_status_checking">بەسەرداچوونەوە…</string>
     <string name="perm_denied_warning">ڕێپێدانی بیرگە پێویستە بۆ دابەزاندن و دەستپێگەیشتن بە تۆرێنتەکان. دەتەوێت ئەم ڕێپێدانە ڕەت بکەیتەوە؟</string>

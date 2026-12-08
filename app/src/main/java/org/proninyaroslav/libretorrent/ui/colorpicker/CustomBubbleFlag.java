@@ -28,7 +28,7 @@ import androidx.core.widget.ImageViewCompat;
 import com.skydoves.colorpickerview.ColorEnvelope;
 import com.skydoves.colorpickerview.flag.FlagView;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 public class CustomBubbleFlag extends FlagView {
 

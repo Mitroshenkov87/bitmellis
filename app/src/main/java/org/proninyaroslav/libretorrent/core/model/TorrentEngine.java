@@ -31,7 +31,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.util.Pair;
 
 import org.apache.commons.io.filefilter.FileFilterUtils;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.TorrentFileObserver;
 import org.proninyaroslav.libretorrent.core.exception.DecodeException;
@@ -655,7 +655,7 @@ public class TorrentEngine {
     }
 
     /*
-     * SiteTorrent global pause: Pause all / Resume all (FAB, notification)
+     * BitMellis global pause: Pause all / Resume all (FAB, notification)
      * persist the global_pause flag. Each torrent's manual pause is stored in
      * the database too, so paused torrents stay paused after a restart.
      */
@@ -1325,7 +1325,7 @@ public class TorrentEngine {
 
         @Override
         public void onTorrentLoaded(@NonNull String id) {
-            // SiteTorrent: global pause survives restarts even if Pause all
+            // BitMellis: global pause survives restarts even if Pause all
             // was requested while the session was not running.
             if (pref.globalPause()) {
                 disposables.add(Completable.fromRunnable(() -> {

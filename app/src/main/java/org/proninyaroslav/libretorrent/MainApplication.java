@@ -20,6 +20,8 @@
 package org.proninyaroslav.libretorrent;
 
 import android.annotation.SuppressLint;
+import com.mitroshenkov.bitmellis.BuildConfig;
+import com.mitroshenkov.bitmellis.R;
 import android.content.Context;
 import android.database.CursorWindow;
 import android.util.Log;
@@ -52,7 +54,7 @@ public class MainApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        // SiteTorrent: start the async load of the shell preferences early.
+        // BitMellis: start the async load of the shell preferences early.
         org.proninyaroslav.libretorrent.ui.shell.ShellPreferences.preload(this);
 
         CoreConfigurationBuilder builder = new CoreConfigurationBuilder();

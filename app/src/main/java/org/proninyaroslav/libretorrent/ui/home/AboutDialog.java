@@ -32,9 +32,9 @@ import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.system.SystemFacadeHelper;
-import org.proninyaroslav.libretorrent.databinding.DialogAboutBinding;
+import com.mitroshenkov.bitmellis.databinding.DialogAboutBinding;
 
 public class AboutDialog extends DialogFragment {
     @NonNull

@@ -31,9 +31,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import org.acra.ReportField;
 import org.acra.dialog.CrashReportDialogHelper;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.DialogErrorBinding;
+import com.mitroshenkov.bitmellis.databinding.DialogErrorBinding;
 
 import java.io.IOException;
 

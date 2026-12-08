@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BitMellis torrent row Start/Stop: checked = downloading (shows Stop),
+     unchecked = stopped (shows Start, a download arrow). No play/pause icons:
+     those belong only to the video player. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_stop_24px" android:state_checked="true" />
+    <item android:drawable="@drawable/ic_download_24px" />
+</selector>

@@ -29,10 +29,10 @@ jobs:
         uses: ./.github/actions/build-apk
         with:
           abi: ${{ matrix.abi }}
-          keystore-base64: ${{ secrets.SITETORRENT_KEYSTORE_BASE64 }}
-          keystore-password: ${{ secrets.SITETORRENT_KEYSTORE_PASSWORD }}
-          key-alias: ${{ secrets.SITETORRENT_KEY_ALIAS }}
-          key-password: ${{ secrets.SITETORRENT_KEY_PASSWORD }}
+          keystore-base64: ${{ secrets.BITMELLIS_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.BITMELLIS_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.BITMELLIS_KEY_ALIAS }}
+          key-password: ${{ secrets.BITMELLIS_KEY_PASSWORD }}
           cache-read-only: 'true'
 
       - name: Rename APK
@@ -48,7 +48,7 @@ jobs:
             echo "::warning::No release keystore configured; this release APK is signed with the debug key."
           fi
           mkdir -p dist
-          out="dist/SiteTorrent-${TAG}-${ABI}.apk"
+          out="dist/BitMellis-${TAG}-${ABI}.apk"
           cp "${APK}" "${out}"
           echo "path=${out}" >> "${GITHUB_OUTPUT}"
 
@@ -85,12 +85,12 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
-          name: SiteTorrent ${{ github.ref_name }}
+          name: BitMellis ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: |
-            dist/SiteTorrent-${{ github.ref_name }}-arm64-v8a.apk
-            dist/SiteTorrent-${{ github.ref_name }}-x86_64.apk
+            dist/BitMellis-${{ github.ref_name }}-arm64-v8a.apk
+            dist/BitMellis-${{ github.ref_name }}-x86_64.apk
             dist/SHA256SUMS.txt

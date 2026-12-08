@@ -21,6 +21,7 @@
 package org.proninyaroslav.libretorrent;
 
 import android.content.Intent;
+import com.mitroshenkov.bitmellis.R;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -42,7 +43,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.settings.SettingsRepository;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.DialogLinkifyTextBinding;
+import com.mitroshenkov.bitmellis.databinding.DialogLinkifyTextBinding;
 import org.proninyaroslav.libretorrent.receiver.NotificationReceiver;
 import org.proninyaroslav.libretorrent.ui.NavBarFragment;
 import org.proninyaroslav.libretorrent.ui.NavBarFragmentDirections;
@@ -56,7 +57,7 @@ import org.proninyaroslav.libretorrent.ui.home.HomeViewModel;
 public class MainActivity extends ThemeActivity {
     private static final String TAG = MainActivity.class.getSimpleName();
     /** Logcat tag for the torrent-intent route (shell -> MainActivity -> NavBarFragment). */
-    public static final String INTENT_TAG = "SiteTorrentIntent";
+    public static final String INTENT_TAG = "BitMellisIntent";
 
     private static final String KEY_PERMISSION_DENIED_DIALOG_REQUEST = TAG + "_permission_denied";
 
@@ -76,7 +77,7 @@ public class MainActivity extends ThemeActivity {
     }
 
     /**
-     * Content view used by {@link #onCreate}. Subclasses (e.g. the SiteTorrent shell)
+     * Content view used by {@link #onCreate}. Subclasses (e.g. the BitMellis shell)
      * may override to provide a layout that still contains {@code R.id.nav_host_fragment}.
      */
     protected int getContentViewLayout() {
@@ -93,14 +94,14 @@ public class MainActivity extends ThemeActivity {
 
     /**
      * Called when NavBarFragment's inner navigation destination changes.
-     * No-op upstream; the SiteTorrent shell uses it to toggle its Downloads-section
+     * No-op upstream; the BitMellis shell uses it to toggle its Downloads-section
      * actions (Feeds / Settings), which only make sense on the torrent list.
      */
     public void onInnerNavDestinationChanged(@IdRes int destinationId) {
     }
 
     /**
-     * True if an outer shell provides the app's primary navigation (SiteTorrent
+     * True if an outer shell provides the app's primary navigation (BitMellis
      * shell). LibreTorrent's own Torrents/RSS/Settings bar and rail are then
      * hidden in every size class; the torrent list offers Settings (top bar)
      * and RSS feeds (overflow menu) instead, and Settings/RSS show an up arrow.

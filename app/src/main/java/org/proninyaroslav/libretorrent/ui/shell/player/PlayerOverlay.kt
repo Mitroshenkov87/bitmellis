@@ -1,7 +1,7 @@
 /*
- * This file is part of SiteTorrent, a fork of LibreTorrent.
+ * This file is part of BitMellis, a fork of LibreTorrent.
  *
- * SiteTorrent is free software: you can redistribute it and/or modify
+ * BitMellis is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -59,7 +59,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
-import org.proninyaroslav.libretorrent.R
+import com.mitroshenkov.bitmellis.R
 import org.videolan.libvlc.util.VLCVideoLayout
 
 private const val CONTROLS_HIDE_DELAY_MS = 3500L

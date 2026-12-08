@@ -54,12 +54,12 @@ import com.google.android.material.snackbar.Snackbar;
 import com.google.gson.JsonSyntaxException;
 
 import org.proninyaroslav.libretorrent.MainActivity;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.data.entity.FeedChannel;
 import org.proninyaroslav.libretorrent.core.model.data.entity.FeedUnreadCount;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.core.utils.WindowInsetsSide;
-import org.proninyaroslav.libretorrent.databinding.FragmentFeedBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentFeedBinding;
 import org.proninyaroslav.libretorrent.ui.NavBarFragment;
 import org.proninyaroslav.libretorrent.ui.NavBarFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.detailtorrent.BlankFragmentDirections;
@@ -266,7 +266,7 @@ public class FeedFragment extends AbstractListDetailFragment {
         binding.addChannel.setOnClickListener((v) -> showAddFeedDialog(null));
 
         binding.appBar.setOnMenuItemClickListener(this::onMenuItemClickListener);
-        // SiteTorrent shell: RSS is opened from the torrent list's overflow
+        // BitMellis shell: RSS is opened from the torrent list's overflow
         // (no inner navigation), so give it a way back besides system back.
         if (activity.hidesInnerNavigation()) {
             binding.appBar.setNavigationIcon(R.drawable.abc_ic_ab_back_material);

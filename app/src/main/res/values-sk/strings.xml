@@ -31,8 +31,6 @@
     <string name="file">Súbor</string>
     <string name="folder">Zložka</string>
     <string name="finished">Dokončené</string>
-    <string name="pause_all">Pozastaviť všetko</string>
-    <string name="resume_all">Obnoviť všetko</string>
     <string name="all">Všetko</string>
     <string name="details">Podrobnosti</string>
     <string name="stats">Štatistiky</string>

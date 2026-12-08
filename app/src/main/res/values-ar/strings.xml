@@ -36,8 +36,6 @@
     <string name="file">الملف</string>
     <string name="folder">المجلد</string>
     <string name="finished">تم</string>
-    <string name="pause_all">إيقاف الكل</string>
-    <string name="resume_all">استئناف الكل</string>
     <string name="all">الكل</string>
     <string name="details">التفاصيل</string>
     <string name="stats">إحصائيات</string>
@@ -141,7 +139,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">تحميل…</string>
     <string name="torrent_status_seeding">بذر…</string>
-    <string name="torrent_status_paused">موقف مؤقتا</string>
+    <string name="torrent_status_paused">متوقف</string>
     <string name="torrent_status_stopped">متوقف</string>
     <string name="torrent_status_checking">فحص…</string>
     <string name="torrent_status_finished">تام</string>

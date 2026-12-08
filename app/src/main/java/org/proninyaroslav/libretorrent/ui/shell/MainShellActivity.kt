@@ -1,7 +1,7 @@
 /*
- * This file is part of SiteTorrent, a fork of LibreTorrent.
+ * This file is part of BitMellis, a fork of LibreTorrent.
  *
- * SiteTorrent is free software: you can redistribute it and/or modify
+ * BitMellis is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -27,7 +27,12 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -47,21 +53,25 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.NavHostFragment
 import org.proninyaroslav.libretorrent.MainActivity
-import org.proninyaroslav.libretorrent.R
+import com.mitroshenkov.bitmellis.R
 import org.proninyaroslav.libretorrent.ui.NavBarFragment
 import org.proninyaroslav.libretorrent.ui.shell.player.MiniPlayerBar
 import org.proninyaroslav.libretorrent.ui.shell.player.PlayerController
 import org.proninyaroslav.libretorrent.ui.shell.player.PlayerOverlay
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class ShellTab { SITE, DOWNLOADS, LIBRARY }
 
 /**
- * SiteTorrent launcher activity: an adaptive Compose shell (Material 3
+ * BitMellis launcher activity: an adaptive Compose shell (Material 3
  * NavigationSuiteScaffold — bottom bar on compact width, navigation rail on
  * medium/expanded width) around LibreTorrent's original UI.
  *
@@ -154,7 +164,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                 savedInstanceState?.getBoolean(KEY_TORRENT_INTENT_ACTIVE) == true
 
         shellRoot.setContent {
-            SiteTorrentTheme {
+            BitMellisTheme {
                 val tab = rememberSaveable {
                     mutableStateOf(if (startInDownloads) ShellTab.DOWNLOADS else ShellTab.SITE)
                 }
@@ -174,7 +184,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
             }
         }
         playerOverlay.setContent {
-            SiteTorrentTheme {
+            BitMellisTheme {
                 Box(modifier = Modifier.exposeTestTags()) {
                     PlayerOverlay()
                 }
@@ -198,6 +208,34 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                 isEnabled = true
             }
         })
+
+        // Back on the expanded player must minimise it, whatever is on screen
+        // behind it. Fragment callbacks (torrent details, settings, add screen)
+        // are registered after the shell's (and again after every rotation)
+        // and never ask onBackPressedIntercept(), so on a phone Back used to
+        // pop the details screen while the full-screen player stayed open.
+        // The dispatcher calls the newest enabled callback first, so this one
+        // is re-added on top each time the player expands and on every resume.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                snapshotFlow { PlayerController.hasMedia && PlayerController.isExpanded }
+                    .collect { expanded ->
+                        playerBackCallback.isEnabled = expanded
+                        if (expanded) {
+                            playerBackCallback.remove()
+                            onBackPressedDispatcher.addCallback(this@MainShellActivity, playerBackCallback)
+                        }
+                    }
+            }
+        }
+    }
+
+    private val playerBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            Log.i("PlayerController", "back: minimise expanded player (shell)")
+            PlayerController.minimise()
+            isEnabled = false
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -351,7 +389,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     companion object {
         private const val TAG = "MainShellActivity"
         private const val INTENT_TAG = MainActivity.INTENT_TAG
-        private const val KEY_TORRENT_INTENT_ACTIVE = "sitetorrent_torrent_intent_active"
+        private const val KEY_TORRENT_INTENT_ACTIVE = "bitmellis_torrent_intent_active"
     }
 }
 
@@ -369,6 +407,25 @@ private fun ShellScaffold(
     contentHolder: FrameLayout,
     onPlay: (LibraryFile) -> Unit
 ) {
+    // Honey selection: solid honey indicator with a dark icon, honey label.
+    val cs = MaterialTheme.colorScheme
+    val navColors = NavigationSuiteDefaults.itemColors(
+        navigationBarItemColors = NavigationBarItemDefaults.colors(
+            selectedIconColor = cs.onPrimary,
+            selectedTextColor = cs.primary,
+            indicatorColor = cs.primary
+        ),
+        navigationRailItemColors = NavigationRailItemDefaults.colors(
+            selectedIconColor = cs.onPrimary,
+            selectedTextColor = cs.primary,
+            indicatorColor = cs.primary
+        ),
+        navigationDrawerItemColors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = cs.primary,
+            selectedIconColor = cs.onPrimary,
+            selectedTextColor = cs.onPrimary
+        )
+    )
     NavigationSuiteScaffold(
         modifier = Modifier.exposeTestTags(),
         navigationSuiteItems = {
@@ -377,6 +434,7 @@ private fun ShellScaffold(
                 onClick = { onSelect(ShellTab.SITE) },
                 icon = { Icon(Icons.Filled.Public, contentDescription = null) },
                 label = { Text(stringResource(R.string.shell_tab_site)) },
+                colors = navColors,
                 modifier = Modifier.testTag("shell_nav_site")
             )
             item(
@@ -384,6 +442,7 @@ private fun ShellScaffold(
                 onClick = { onSelect(ShellTab.DOWNLOADS) },
                 icon = { Icon(Icons.Filled.Download, contentDescription = null) },
                 label = { Text(stringResource(R.string.shell_tab_downloads)) },
+                colors = navColors,
                 modifier = Modifier.testTag("shell_nav_downloads")
             )
             item(
@@ -391,6 +450,7 @@ private fun ShellScaffold(
                 onClick = { onSelect(ShellTab.LIBRARY) },
                 icon = { Icon(Icons.Filled.VideoLibrary, contentDescription = null) },
                 label = { Text(stringResource(R.string.shell_tab_library)) },
+                colors = navColors,
                 modifier = Modifier.testTag("shell_nav_library")
             )
         }

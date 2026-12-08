@@ -4,8 +4,6 @@
     <string name="file">Файл</string>
     <string name="folder">Папка</string>
     <string name="finished">Скончана</string>
-    <string name="pause_all">Прыпыніць усё</string>
-    <string name="resume_all">Аднавіць усё</string>
     <string name="all">Усё</string>
     <string name="details">Дэталі</string>
     <string name="stats">Статыстыка</string>
@@ -40,7 +38,7 @@
     <string name="drawer_date_added_today">Сёння</string>
     <string name="drawer_date_added_yesterday">Учора</string>
     <string name="session_stats_download_upload">%1$s • %2$s/х</string>
-    <string name="torrent_status_paused">Прыпынена</string>
+    <string name="torrent_status_paused">Спыніліся</string>
     <string name="tag_name">Імя тэга</string>
     <string name="tag_color">Колер тэга</string>
     <string name="tag_deleting_failed">Немагчыма выдаліць тэг</string>

@@ -26,7 +26,7 @@ import androidx.databinding.BaseObservable;
 import androidx.databinding.Bindable;
 import androidx.databinding.ObservableField;
 
-import org.proninyaroslav.libretorrent.BR;
+import com.mitroshenkov.bitmellis.BR;
 
 public class AddTorrentMutableParams extends BaseObservable
 {

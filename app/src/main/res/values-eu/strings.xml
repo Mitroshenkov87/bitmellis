@@ -36,8 +36,6 @@
     <string name="file">Fitxategia</string>
     <string name="folder">Karpeta</string>
     <string name="finished">Amaituta</string>
-    <string name="pause_all">Pausatu guztiak</string>
-    <string name="resume_all">Berrekin guztiak</string>
     <string name="all">Guztiak</string>
     <string name="details">Xehetasunak</string>
     <string name="stats">Estatistikak</string>
@@ -139,7 +137,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Deskargatzen</string>
     <string name="torrent_status_seeding">Emaritzan</string>
-    <string name="torrent_status_paused">Pausatuta</string>
+    <string name="torrent_status_paused">Geldituta</string>
     <string name="torrent_status_stopped">Geldituta</string>
     <string name="torrent_status_checking">Egiaztatzen</string>
     <string name="torrent_status_finished">Amaituta</string>

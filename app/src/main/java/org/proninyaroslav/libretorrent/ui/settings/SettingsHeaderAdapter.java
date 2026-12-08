@@ -32,7 +32,7 @@ import com.google.android.material.internal.ThemeEnforcement;
 import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 @SuppressLint("RestrictedApi")
 public class SettingsHeaderAdapter extends CustomPreferenceGroupAdapter {

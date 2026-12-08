@@ -23,7 +23,7 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.widget.LinearLayout;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 public class MaxWidthLinearLayout extends LinearLayout {
     private final int maxWidth;

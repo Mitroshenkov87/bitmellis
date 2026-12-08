@@ -1,4 +1,4 @@
-name: Build SiteTorrent APK
+name: Build BitMellis APK
 description: >-
   Set up JDK 21, the Android SDK (platform android-37.2) and Gradle, then build
   assembleBaseRelease for one ABI. Signs with the release key when a base64
@@ -72,20 +72,20 @@ runs:
       run: |
         set -euo pipefail
         if [ -n "${KEYSTORE_B64}" ]; then
-          ks="${RUNNER_TEMP}/sitetorrent-release.jks"
+          ks="${RUNNER_TEMP}/bitmellis-release.jks"
           printf '%s' "${KEYSTORE_B64}" | base64 --decode > "${ks}"
           chmod 600 "${ks}"
           {
-            echo "SITETORRENT_KEYSTORE_FILE=${ks}"
-            echo "SITETORRENT_KEYSTORE_PASSWORD=${KS_PASSWORD}"
-            echo "SITETORRENT_KEY_ALIAS=${KS_ALIAS}"
-            echo "SITETORRENT_KEY_PASSWORD=${KS_KEY_PASSWORD}"
+            echo "BITMELLIS_KEYSTORE_FILE=${ks}"
+            echo "BITMELLIS_KEYSTORE_PASSWORD=${KS_PASSWORD}"
+            echo "BITMELLIS_KEY_ALIAS=${KS_ALIAS}"
+            echo "BITMELLIS_KEY_PASSWORD=${KS_KEY_PASSWORD}"
           } >> "${GITHUB_ENV}"
           echo "signed=true" >> "${GITHUB_OUTPUT}"
           echo "Release keystore decoded; APK will be signed with the release key."
         else
           echo "signed=false" >> "${GITHUB_OUTPUT}"
-          echo "::notice::SITETORRENT_KEYSTORE_BASE64 is not set; the APK is signed with the debug key."
+          echo "::notice::BITMELLIS_KEYSTORE_BASE64 is not set; the APK is signed with the debug key."
         fi
 
     - name: Build assembleBaseRelease (${{ inputs.abi }})
@@ -120,4 +120,4 @@ runs:
     - name: Clean up keystore
       if: always()
       shell: bash
-      run: rm -f "${RUNNER_TEMP}/sitetorrent-release.jks"
+      run: rm -f "${RUNNER_TEMP}/bitmellis-release.jks"

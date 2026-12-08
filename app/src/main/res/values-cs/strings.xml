@@ -36,8 +36,6 @@
     <string name="file">Soubor</string>
     <string name="folder">Složka</string>
     <string name="finished">Dokončeno</string>
-    <string name="pause_all">Pozastavit vše</string>
-    <string name="resume_all">Obnovit vše</string>
     <string name="all">Vše</string>
     <string name="details">Podrobnosti</string>
     <string name="stats">Statistiky</string>
@@ -144,7 +142,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Stahování…</string>
     <string name="torrent_status_seeding">Seedování…</string>
-    <string name="torrent_status_paused">Pozastaveno</string>
+    <string name="torrent_status_paused">Zastaveno</string>
     <string name="torrent_status_stopped">Zastaveno</string>
     <string name="torrent_status_checking">Kontrolování…</string>
     <string name="torrent_status_finished">Dokončeno</string>

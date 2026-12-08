@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from branding/bitmellis-icon.svg (BitMellis honeycomb + honey-drip arrow). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z" android:fillColor="#0D0B08" />
+    <group android:translateX="106" android:translateY="36">
+        <path android:pathData="M43,25.45 L65,25.45 L76,44.5 L65,63.55 L64.5,63.55 C59.5,63.55 58,65.35 58,68.05 L58,69.55 L63.8,69.55 C65.4,69.55 66.1,71.35 65.1,72.65 L56.3,83.65 C55.1,85.05 52.9,85.05 51.7,83.65 L42.9,72.65 C41.9,71.35 42.6,69.55 44.2,69.55 L50,69.55 L50,68.05 C50,65.35 48.5,63.55 43.5,63.55 L43,63.55 L32,44.5 Z" android:strokeWidth="3" android:strokeLineJoin="round">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="22.5" android:endX="0" android:endY="85.55">
+                    <item android:offset="0" android:color="#FFD27A" />
+                    <item android:offset="0.5" android:color="#F2A91E" />
+                    <item android:offset="1" android:color="#C9821A" />
+                </gradient>
+            </aapt:attr>
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="22.5" android:endX="0" android:endY="85.55">
+                    <item android:offset="0" android:color="#FFD27A" />
+                    <item android:offset="0.5" android:color="#F2A91E" />
+                    <item android:offset="1" android:color="#C9821A" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M47.5,33.24 L60.5,33.24 L67,44.5 L60.5,55.76 L47.5,55.76 L41,44.5 Z" android:fillColor="#A86A12" android:fillAlpha="0.35"
+            android:strokeColor="#7A4A0C" android:strokeAlpha="0.6" android:strokeWidth="2.2" android:strokeLineJoin="round" />
+    </group>
+</vector>

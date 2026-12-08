@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SiteTorrent shell: an adaptive Compose root (NavigationSuiteScaffold with a
+<!-- BitMellis shell: an adaptive Compose root (NavigationSuiteScaffold with a
      bottom bar on compact width / navigation rail on larger widths) hosts the
      section content. The View-based content (LibreTorrent's navigation host;
      no overlays - Settings/RSS live in the torrent list's top bar) lives in

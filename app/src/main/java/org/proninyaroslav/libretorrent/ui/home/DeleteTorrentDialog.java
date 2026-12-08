@@ -31,8 +31,8 @@ import androidx.preference.PreferenceManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import org.proninyaroslav.libretorrent.R;
-import org.proninyaroslav.libretorrent.databinding.DialogDeleteTorrentBinding;
+import com.mitroshenkov.bitmellis.R;
+import com.mitroshenkov.bitmellis.databinding.DialogDeleteTorrentBinding;
 
 public class DeleteTorrentDialog extends DialogFragment {
     public enum Result {

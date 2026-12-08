@@ -36,8 +36,6 @@
     <string name="file">File</string>
     <string name="folder">Mappe</string>
     <string name="finished">Fullført</string>
-    <string name="pause_all">Pause alle</string>
-    <string name="resume_all">Gjenoppta alle</string>
     <string name="all">Alle</string>
     <string name="details">Details</string>
     <string name="stats">Stats</string>
@@ -145,7 +143,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Laster ned …</string>
     <string name="torrent_status_seeding">Deler…</string>
-    <string name="torrent_status_paused">Pauset</string>
+    <string name="torrent_status_paused">Stoppet</string>
     <string name="torrent_status_stopped">Stoppet</string>
     <string name="torrent_status_checking">Sjekker …</string>
     <string name="torrent_status_finished">Fullført</string>

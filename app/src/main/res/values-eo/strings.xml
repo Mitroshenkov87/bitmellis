@@ -34,7 +34,6 @@
     <string name="apply">Apliki</string>
     <string name="details">Detaloj</string>
     <string name="all">Ĉiuj</string>
-    <string name="pause_all">Paŭzigi ĉiujn</string>
     <string name="finished">Finita</string>
     <string name="folder">Dosierujo</string>
     <string name="file">Dosiero</string>
@@ -185,7 +184,6 @@
     <string name="switch_off">Malŝalti</string>
     <string name="switch_on">Ŝalti</string>
     <string name="stats">Statistikoj</string>
-    <string name="resume_all">Daŭrigi ĉiujn</string>
     <string name="foreground_notification">Malfona sciigo</string>
     <string name="not_available">Ne disponebla</string>
     <string name="replace">Anstataŭigi</string>
@@ -195,7 +193,7 @@
     <string name="torrent_status_finished">Finita</string>
     <string name="torrent_status_checking">Kontrolas…</string>
     <string name="torrent_status_stopped">Haltita</string>
-    <string name="torrent_status_paused">Paŭzita</string>
+    <string name="torrent_status_paused">Haltita</string>
     <string name="torrent_status_seeding">Fontsendas…</string>
     <string name="peers_template">%1$d/%2$d</string>
     <string name="download_counter_ETA_template">%1$s/%2$s • %3$d%% %4$s</string>

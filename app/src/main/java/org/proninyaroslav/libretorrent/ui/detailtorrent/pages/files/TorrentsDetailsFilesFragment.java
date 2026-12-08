@@ -53,14 +53,14 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.snackbar.Snackbar;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.filetree.BencodeFileTree;
 import org.proninyaroslav.libretorrent.core.model.filetree.FilePriority;
 import org.proninyaroslav.libretorrent.core.sorting.BaseSorting;
 import org.proninyaroslav.libretorrent.core.sorting.FileTreeSorting;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.core.utils.WindowInsetsSide;
-import org.proninyaroslav.libretorrent.databinding.FragmentTorrentDetailsFilesBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentTorrentDetailsFilesBinding;
 import org.proninyaroslav.libretorrent.ui.detailtorrent.TorrentDetailsFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.detailtorrent.TorrentDetailsViewModel;
 import org.proninyaroslav.libretorrent.ui.shell.MainShellActivity;
@@ -456,7 +456,7 @@ public class TorrentsDetailsFilesFragment extends Fragment
             }
 
             shareStreamUrl.setVisible(true);
-            // The in-app player exists only in the SiteTorrent shell activity.
+            // The in-app player exists only in the BitMellis shell activity.
             playStream.setVisible(activity instanceof MainShellActivity);
 
             return true;
@@ -563,7 +563,7 @@ public class TorrentsDetailsFilesFragment extends Fragment
     }
 
     /*
-     * SiteTorrent: plays the file's stream-server URL in the in-app player.
+     * BitMellis: plays the file's stream-server URL in the in-app player.
      * Sequential download is enabled for the torrent so the stream can be
      * served in order, as upstream's streaming flow expects.
      */

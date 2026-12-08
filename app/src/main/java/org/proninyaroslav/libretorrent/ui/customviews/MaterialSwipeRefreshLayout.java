@@ -25,7 +25,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.color.MaterialColors;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 public class MaterialSwipeRefreshLayout extends SwipeRefreshLayout {
     public MaterialSwipeRefreshLayout(@NonNull Context context, @Nullable AttributeSet attrs) {

@@ -33,7 +33,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 public class SwitchBar extends MaterialSwitch {
     public SwitchBar(@NonNull Context context) {

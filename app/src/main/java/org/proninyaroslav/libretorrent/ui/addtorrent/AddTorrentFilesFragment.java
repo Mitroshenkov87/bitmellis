@@ -38,11 +38,11 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.filetree.BencodeFileTree;
 import org.proninyaroslav.libretorrent.core.sorting.BaseSorting;
 import org.proninyaroslav.libretorrent.core.sorting.FileTreeSorting;
-import org.proninyaroslav.libretorrent.databinding.FragmentAddTorrentFilesBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentAddTorrentFilesBinding;
 
 import java.util.concurrent.TimeUnit;
 

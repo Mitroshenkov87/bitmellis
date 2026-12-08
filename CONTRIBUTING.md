@@ -1,8 +1,8 @@
 Contributor Guide
 =====================
 
-> SiteTorrent is a fork of [LibreTorrent](https://gitlab.com/proninyaroslav/libretorrent).
-> Issues and pull requests for SiteTorrent go to this repository's GitHub issue tracker and pull
+> BitMellis is a fork of [LibreTorrent](https://gitlab.com/proninyaroslav/libretorrent).
+> Issues and pull requests for BitMellis go to this repository's GitHub issue tracker and pull
 > requests (target branch `main`). Bugs that also exist in upstream LibreTorrent's torrent engine are
 > best reported upstream too. Every pull request is built by the **Build** workflow and should keep
 > the **Emulator test** green. Do not commit APKs, keystores or `.torrent` files.

@@ -42,9 +42,9 @@ import com.google.android.material.badge.BadgeUtils;
 import com.google.android.material.badge.ExperimentalBadgeUtils;
 import com.google.android.material.color.MaterialColors;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.ItemFeedChannelListBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemFeedChannelListBinding;
 import org.proninyaroslav.libretorrent.ui.Selectable;
 
 import java.text.DateFormat;

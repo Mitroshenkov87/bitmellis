@@ -68,7 +68,7 @@ import com.google.android.material.search.SearchView;
 import com.google.android.material.snackbar.Snackbar;
 
 import org.proninyaroslav.libretorrent.MainActivity;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.filter.TorrentFilterCollection;
 import org.proninyaroslav.libretorrent.core.model.TorrentInfoProvider;
 import org.proninyaroslav.libretorrent.core.model.data.SessionStats;
@@ -81,9 +81,9 @@ import org.proninyaroslav.libretorrent.core.sorting.TorrentSorting;
 import org.proninyaroslav.libretorrent.core.sorting.TorrentSortingComparator;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.core.utils.WindowInsetsSide;
-import org.proninyaroslav.libretorrent.databinding.FragmentHomeBinding;
-import org.proninyaroslav.libretorrent.databinding.HomeDrawerContentBinding;
-import org.proninyaroslav.libretorrent.databinding.MainNavRailHeaderBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentHomeBinding;
+import com.mitroshenkov.bitmellis.databinding.HomeDrawerContentBinding;
+import com.mitroshenkov.bitmellis.databinding.MainNavRailHeaderBinding;
 import org.proninyaroslav.libretorrent.ui.NavBarFragment;
 import org.proninyaroslav.libretorrent.ui.NavBarFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.detailtorrent.BlankFragmentDirections;
@@ -154,7 +154,7 @@ public class HomeFragment extends AbstractListDetailFragment {
         var navBarFragment = activity.findNavBarFragment(this);
 
         if (Utils.isLargeScreenDevice(activity) && activity.hidesInnerNavigation()) {
-            // SiteTorrent shell: no inner rail, so the add FAB and the drawer
+            // BitMellis shell: no inner rail, so the add FAB and the drawer
             // button stay in the list pane (as on compact screens); the content
             // reaches the bottom edge next to the shell's rail.
             Utils.applyWindowInsets(binding.torrentList, WindowInsetsSide.BOTTOM | WindowInsetsSide.LEFT | WindowInsetsSide.RIGHT);
@@ -369,7 +369,7 @@ public class HomeFragment extends AbstractListDetailFragment {
 
     /*
      * Settings (top-bar gear) and RSS feeds (overflow) replace the inner
-     * navigation when the SiteTorrent shell hides it; upstream keeps them in
+     * navigation when the BitMellis shell hides it; upstream keeps them in
      * its own bar/rail. Pause all / Resume all are replaced by the global
      * toggle FAB (see subscribeGlobalToggle).
      */
@@ -387,40 +387,50 @@ public class HomeFragment extends AbstractListDetailFragment {
     }
 
     /*
-     * Global play/pause FAB. State comes from the persisted global_pause flag
-     * (survives rotation and restarts): running = green + pause icon,
-     * global pause = red + play icon. Hidden while the list is empty or a
-     * selection (contextual mode) is active.
+     * Global Start/Stop FAB (BitMellis). Torrents are either downloading or
+     * stopped. While anything downloads (global flag off and at least one
+     * torrent not stopped): green + stop icon, "Stop all". When everything is
+     * stopped (or the persisted global flag is on): red + download icon,
+     * "Start all". Hidden while the list is empty or a selection is active.
      */
     private boolean hasTorrents = false;
-    private boolean globalPauseShown = false;
+    private boolean anyRunning = false;
+    private boolean globalStopFlag = false;
+    private boolean runningShown = false;
 
     private void initGlobalToggle() {
         var fab = binding.globalToggleFab;
         // uiautomator sees the view id as resource-id ".../global_toggle_fab".
         fab.setOnClickListener((v) -> {
-            // Optimistic update; the flag observer confirms it.
-            renderGlobalToggle(!globalPauseShown);
-            viewModel.toggleGlobalPause();
+            boolean stop = runningShown;
+            // Optimistic update; the state observers confirm it.
+            globalStopFlag = stop;
+            anyRunning = !stop;
+            renderGlobalToggle();
+            if (stop) {
+                viewModel.pauseAll();
+            } else {
+                viewModel.resumeAll();
+            }
         });
-        renderGlobalToggle(viewModel.isGlobalPause());
+        globalStopFlag = viewModel.isGlobalPause();
+        renderGlobalToggle();
         updateGlobalToggleVisibility();
     }
 
-    private void renderGlobalToggle(boolean paused) {
+    private void renderGlobalToggle() {
         if (binding == null) {
             return;
         }
-        globalPauseShown = paused;
+        boolean running = !globalStopFlag && anyRunning;
+        runningShown = running;
         var fab = binding.globalToggleFab;
-        fab.setImageResource(paused ? R.drawable.ic_play_arrow_24px : R.drawable.ic_pause_24px);
+        fab.setImageResource(running ? R.drawable.ic_stop_24px : R.drawable.ic_download_24px);
         fab.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(activity,
-                paused ? R.color.global_toggle_paused : R.color.global_toggle_running)));
+                running ? R.color.global_toggle_running : R.color.global_toggle_stopped)));
         fab.setImageTintList(ColorStateList.valueOf(
                 ContextCompat.getColor(activity, R.color.global_toggle_icon)));
-        var desc = getString(paused
-                ? R.string.global_resume_all_torrents
-                : R.string.global_pause_all_torrents);
+        var desc = getString(running ? R.string.global_stop_all : R.string.global_start_all);
         fab.setContentDescription(desc);
         TooltipCompat.setTooltipText(fab, desc);
     }
@@ -439,14 +449,29 @@ public class HomeFragment extends AbstractListDetailFragment {
     }
 
     private void subscribeGlobalToggle() {
+        // [hasTorrents, anyRunning] from the unfiltered list.
         disposables.add(viewModel.observeAllTorrentsInfo()
                 .subscribeOn(Schedulers.io())
                 .filter((state) -> state instanceof TorrentListState.Loaded)
-                .map((state) -> !((TorrentListState.Loaded) state).list().isEmpty())
-                .distinctUntilChanged()
+                .map((state) -> {
+                    var list = ((TorrentListState.Loaded) state).list();
+                    boolean running = false;
+                    for (var info : list) {
+                        if (info.stateCode != TorrentStateCode.PAUSED
+                                && info.stateCode != TorrentStateCode.FINISHED
+                                && info.stateCode != TorrentStateCode.STOPPED) {
+                            running = true;
+                            break;
+                        }
+                    }
+                    return new boolean[]{!list.isEmpty(), running};
+                })
+                .distinctUntilChanged((a, b) -> a[0] == b[0] && a[1] == b[1])
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe((nonEmpty) -> {
-                            hasTorrents = nonEmpty;
+                .subscribe((st) -> {
+                            hasTorrents = st[0];
+                            anyRunning = st[1];
+                            renderGlobalToggle();
                             updateGlobalToggleVisibility();
                         },
                         (Throwable t) -> Log.e(TAG, "Getting torrent states error: " +
@@ -454,7 +479,10 @@ public class HomeFragment extends AbstractListDetailFragment {
         disposables.add(viewModel.observeGlobalPause()
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(this::renderGlobalToggle,
+                .subscribe((flag) -> {
+                            globalStopFlag = flag;
+                            renderGlobalToggle();
+                        },
                         (Throwable t) -> Log.e(TAG, "Global pause state error: " +
                                 Log.getStackTraceString(t))));
     }

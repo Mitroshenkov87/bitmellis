@@ -27,7 +27,7 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.proninyaroslav.libretorrent.databinding.ItemTagsListBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemTagsListBinding;
 
 public class TagsAdapter extends ListAdapter<TagItem, TagsAdapter.ViewHolder> {
     @NonNull

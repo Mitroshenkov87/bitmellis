@@ -30,9 +30,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.filetree.BencodeFileTree;
-import org.proninyaroslav.libretorrent.databinding.ItemTorrentDownloadableFileBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemTorrentDownloadableFileBinding;
 import org.proninyaroslav.libretorrent.ui.TvNavigation;
 
 /*

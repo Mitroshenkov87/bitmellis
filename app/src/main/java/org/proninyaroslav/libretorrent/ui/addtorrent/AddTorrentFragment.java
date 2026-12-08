@@ -45,8 +45,8 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.snackbar.Snackbar;
 
-import org.proninyaroslav.libretorrent.BR;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.BR;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.exception.DecodeException;
 import org.proninyaroslav.libretorrent.core.exception.FetchLinkException;
@@ -55,7 +55,7 @@ import org.proninyaroslav.libretorrent.core.exception.NoFilesSelectedException;
 import org.proninyaroslav.libretorrent.core.exception.TorrentAlreadyExistsException;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.core.utils.WindowInsetsSide;
-import org.proninyaroslav.libretorrent.databinding.FragmentAddTorrentBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentAddTorrentBinding;
 import org.proninyaroslav.libretorrent.ui.TvNavigation;
 
 import java.io.FileNotFoundException;
@@ -123,7 +123,7 @@ public class AddTorrentFragment extends Fragment {
                         false
                 )
         );
-        // SiteTorrent: torrents never start on their own. "Start download" is
+        // BitMellis: torrents never start on their own. "Start download" is
         // preselected only if Settings > Behavior > "Start torrents
         // automatically after adding" is on and global pause is off; the
         // per-screen toggle is not remembered.

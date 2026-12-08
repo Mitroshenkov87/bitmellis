@@ -27,7 +27,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 
-import org.proninyaroslav.libretorrent.databinding.FragmentBlankBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentBlankBinding;
 
 public class BlankFragment extends Fragment {
     @Override

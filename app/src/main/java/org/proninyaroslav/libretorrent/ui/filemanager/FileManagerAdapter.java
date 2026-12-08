@@ -34,10 +34,10 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.system.FileSystemFacade;
 import org.proninyaroslav.libretorrent.core.system.SystemFacadeHelper;
-import org.proninyaroslav.libretorrent.databinding.ItemFileManagerBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemFileManagerBinding;
 
 import java.util.Comparator;
 import java.util.List;

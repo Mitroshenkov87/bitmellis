@@ -29,7 +29,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 /*
  * Display the selected color

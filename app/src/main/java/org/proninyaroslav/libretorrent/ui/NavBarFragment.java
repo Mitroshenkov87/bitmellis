@@ -50,9 +50,9 @@ import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.navigationrail.NavigationRailView;
 import com.google.android.material.transition.MaterialFade;
 
-import org.proninyaroslav.libretorrent.FeedNavDirections;
+import com.mitroshenkov.bitmellis.FeedNavDirections;
 import org.proninyaroslav.libretorrent.MainActivity;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -112,7 +112,7 @@ public class NavBarFragment extends Fragment {
     /**
      * Navigates the inner nav host to a top-level destination (e.g. R.id.feed_nav,
      * R.id.settings_nav) with the same options NavigationUI would use for the
-     * bottom bar. Used by the SiteTorrent shell, which hides the inner bottom bar.
+     * bottom bar. Used by the BitMellis shell, which hides the inner bottom bar.
      */
     public void navigateTo(@IdRes int destId) {
         if (navController == null) {

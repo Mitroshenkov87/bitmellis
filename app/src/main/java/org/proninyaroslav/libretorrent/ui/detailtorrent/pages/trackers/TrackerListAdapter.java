@@ -38,9 +38,9 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.data.TrackerInfo;
-import org.proninyaroslav.libretorrent.databinding.ItemTrackersListBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemTrackersListBinding;
 import org.proninyaroslav.libretorrent.ui.Selectable;
 
 import java.util.Collections;

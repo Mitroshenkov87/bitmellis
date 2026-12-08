@@ -48,10 +48,10 @@ import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.proninyaroslav.libretorrent.MainActivity;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.settings.SettingsRepository;
-import org.proninyaroslav.libretorrent.databinding.ItemTorrentListBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemTorrentListBinding;
 import org.proninyaroslav.libretorrent.ui.home.TorrentListAdapter;
 
 import java.util.concurrent.atomic.AtomicInteger;

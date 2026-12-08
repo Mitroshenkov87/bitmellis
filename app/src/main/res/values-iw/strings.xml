@@ -67,8 +67,6 @@
     <string name="file">קובץ</string>
     <string name="folder">תיקייה</string>
     <string name="finished">הושלם</string>
-    <string name="pause_all">להשהות הכול</string>
-    <string name="resume_all">להמשיך הכול</string>
     <string name="all">הכול</string>
     <string name="details">פרטים</string>
     <string name="stats">סטטיסטיקה</string>
@@ -119,7 +117,7 @@
     <string name="torrent_move_success">הטורנט הועבר</string>
     <string name="torrent_status_downloading">הורדה…</string>
     <string name="torrent_status_seeding">זריעה…</string>
-    <string name="torrent_status_paused">מושהה</string>
+    <string name="torrent_status_paused">נעצר</string>
     <string name="torrent_status_stopped">נעצר</string>
     <string name="torrent_status_checking">בבדיקה…</string>
     <string name="torrent_status_downloading_metadata">הורדת נתוני־על…</string>

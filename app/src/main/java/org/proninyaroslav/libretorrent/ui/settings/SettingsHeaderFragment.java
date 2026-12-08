@@ -29,9 +29,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.PreferenceScreen;
 
 import org.proninyaroslav.libretorrent.MainActivity;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.FragmentPreferenceBinding;
+import com.mitroshenkov.bitmellis.databinding.FragmentPreferenceBinding;
 
 public class SettingsHeaderFragment extends CustomPreferenceFragment {
     private static final String TAG = SettingsHeaderFragment.class.getSimpleName();
@@ -87,7 +87,7 @@ public class SettingsHeaderFragment extends CustomPreferenceFragment {
         if (activity == null) {
             activity = (AppCompatActivity) requireActivity();
         }
-        // SiteTorrent shell: Settings is opened from the torrent list's top
+        // BitMellis shell: Settings is opened from the torrent list's top
         // bar (no inner navigation), so give it a way back besides system back.
         if (activity instanceof MainActivity main && main.hidesInnerNavigation()) {
             binding.appBar.setNavigationIcon(R.drawable.abc_ic_ab_back_material);

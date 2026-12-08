@@ -1,7 +1,7 @@
 /*
- * This file is part of SiteTorrent, a fork of LibreTorrent.
+ * This file is part of BitMellis, a fork of LibreTorrent.
  *
- * SiteTorrent is free software: you can redistribute it and/or modify
+ * BitMellis is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -67,7 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.mozilla.geckoview.GeckoView
-import org.proninyaroslav.libretorrent.R
+import com.mitroshenkov.bitmellis.R
 
 /** Site section: tab strip, navigation toolbar with address bar, and the GeckoView. */
 @Composable

@@ -70,7 +70,7 @@ import org.acra.ACRA;
 import org.acra.ReportField;
 import org.apache.commons.io.IOUtils;
 import org.libtorrent4j.FileStorage;
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.HttpConnection;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.exception.FetchLinkException;

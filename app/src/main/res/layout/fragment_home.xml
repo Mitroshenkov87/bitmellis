@@ -40,8 +40,8 @@
         <include layout="@layout/list_load_indicator" />
     </RelativeLayout>
 
-    <!-- SiteTorrent: global play/pause toggle stacked above the add FAB.
-         Colour (green/red) and icon (pause/play) both change; the list has
+    <!-- BitMellis: global Start/Stop toggle stacked above the add FAB.
+         Colour (green "Stop all" / red "Start all") and icon (stop/download) change; the list has
          bottom padding (list_two_fab_padding) so its last row stays clear. -->
     <LinearLayout
         android:id="@+id/fab_column"
@@ -58,10 +58,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:contentDescription="@string/global_pause_all_torrents"
+            android:contentDescription="@string/global_stop_all"
             android:visibility="gone"
             app:backgroundTint="@color/global_toggle_running"
-            app:srcCompat="@drawable/ic_pause_24px"
+            app:srcCompat="@drawable/ic_stop_24px"
             app:tint="@color/global_toggle_icon"
             tools:visibility="visible" />
 

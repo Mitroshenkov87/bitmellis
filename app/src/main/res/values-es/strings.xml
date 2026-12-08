@@ -36,8 +36,6 @@
     <string name="file">Archivo</string>
     <string name="folder">Carpeta</string>
     <string name="finished">Finalizado</string>
-    <string name="pause_all">Pausar todo</string>
-    <string name="resume_all">Reanudar todo</string>
     <string name="all">Todo</string>
     <string name="details">Detalles</string>
     <string name="stats">Estadísticas</string>
@@ -144,7 +142,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Descargando…</string>
     <string name="torrent_status_seeding">Sembrando…</string>
-    <string name="torrent_status_paused">Pausado</string>
+    <string name="torrent_status_paused">Detenido</string>
     <string name="torrent_status_stopped">Detenido</string>
     <string name="torrent_status_checking">Comprobando…</string>
     <string name="torrent_status_finished">Finalizado</string>

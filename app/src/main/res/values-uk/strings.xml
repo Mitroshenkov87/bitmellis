@@ -36,8 +36,6 @@
     <string name="file">Файл</string>
     <string name="folder">Тека</string>
     <string name="finished">Завершено</string>
-    <string name="pause_all">Призупинити всі</string>
-    <string name="resume_all">Відновити всі</string>
     <string name="all">Всі</string>
     <string name="details">Деталі</string>
     <string name="stats">Статистика</string>
@@ -144,7 +142,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Завантаження…</string>
     <string name="torrent_status_seeding">Роздається…</string>
-    <string name="torrent_status_paused">Призупинено</string>
+    <string name="torrent_status_paused">Зупинено</string>
     <string name="torrent_status_stopped">Зупинено</string>
     <string name="torrent_status_checking">Перевірка…</string>
     <string name="torrent_status_finished">Завершено</string>

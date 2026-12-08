@@ -41,8 +41,8 @@ import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import org.proninyaroslav.libretorrent.R;
-import org.proninyaroslav.libretorrent.databinding.DialogTagBinding;
+import com.mitroshenkov.bitmellis.R;
+import com.mitroshenkov.bitmellis.databinding.DialogTagBinding;
 import org.proninyaroslav.libretorrent.ui.colorpicker.ColorPickerDialog;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;

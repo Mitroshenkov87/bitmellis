@@ -28,9 +28,9 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
-import org.proninyaroslav.libretorrent.R;
-import org.proninyaroslav.libretorrent.databinding.EmptyListPlaceholderBinding;
-import org.proninyaroslav.libretorrent.databinding.EmptyListPlaceholderSmallBinding;
+import com.mitroshenkov.bitmellis.R;
+import com.mitroshenkov.bitmellis.databinding.EmptyListPlaceholderBinding;
+import com.mitroshenkov.bitmellis.databinding.EmptyListPlaceholderSmallBinding;
 
 public class EmptyListPlaceholder extends FrameLayout {
     private enum IconSize {

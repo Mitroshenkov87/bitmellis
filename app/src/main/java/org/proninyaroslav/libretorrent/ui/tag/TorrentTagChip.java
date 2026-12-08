@@ -29,7 +29,7 @@ import androidx.annotation.StringRes;
 
 import com.google.android.material.chip.Chip;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.data.entity.TagInfo;
 
 public class TorrentTagChip extends Chip {

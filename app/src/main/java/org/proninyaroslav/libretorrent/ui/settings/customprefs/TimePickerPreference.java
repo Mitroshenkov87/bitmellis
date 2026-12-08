@@ -8,7 +8,7 @@ import android.util.AttributeSet;
 
 import androidx.preference.DialogPreference;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 
 import java.util.Calendar;
 

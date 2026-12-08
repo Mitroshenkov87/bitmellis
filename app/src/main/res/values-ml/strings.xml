@@ -36,8 +36,6 @@
     <string name="file">ഫയൽ</string>
     <string name="folder">ഫോൾഡർ</string>
     <string name="finished">പൂർത്തിയായി</string>
-    <string name="pause_all">എല്ലാം താൽക്കാലികമായി നിർത്തുക</string>
-    <string name="resume_all">എല്ലാം പുനരാരംഭിക്കുക</string>
     <string name="all">എല്ലാം</string>
     <string name="details">വിശദാംശങ്ങൾ</string>
     <string name="stats">സ്ഥിതിവിവരക്കണക്കുകൾ</string>
@@ -143,7 +141,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">ഡൗൺലോഡുചെയ്യുന്നു</string>
     <string name="torrent_status_seeding">വിത്തും</string>
-    <string name="torrent_status_paused">താൽക്കാലികമായി നിർത്തി</string>
+    <string name="torrent_status_paused">അവസാനിപ്പിച്ചു</string>
     <string name="torrent_status_stopped">അവസാനിപ്പിച്ചു</string>
     <string name="torrent_status_checking">പരിശോധിക്കുന്നു</string>
     <string name="torrent_status_finished">പൂർത്തിയായി</string>

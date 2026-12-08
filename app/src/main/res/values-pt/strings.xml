@@ -31,8 +31,6 @@
     <string name="file">Ficheiro</string>
     <string name="folder">Pasta</string>
     <string name="finished">Concluído</string>
-    <string name="pause_all">Pausar todos</string>
-    <string name="resume_all">Retomar todos</string>
     <string name="all">Todos</string>
     <string name="details">Pormenores</string>
     <string name="stats">Estatísticas</string>
@@ -119,7 +117,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">A descarregar…</string>
     <string name="torrent_status_seeding">A semear…</string>
-    <string name="torrent_status_paused">Pausado</string>
+    <string name="torrent_status_paused">Parado</string>
     <string name="torrent_status_stopped">Parado</string>
     <string name="torrent_status_checking">A verificar…</string>
     <string name="torrent_status_finished">Terminado</string>

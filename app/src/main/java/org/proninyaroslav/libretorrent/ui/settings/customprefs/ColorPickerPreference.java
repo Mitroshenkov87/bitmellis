@@ -30,7 +30,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceViewHolder;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.ui.colorpicker.ColorPickerDialog;
 import org.proninyaroslav.libretorrent.ui.colorpicker.ColorPickerDialogArgs;
 import org.proninyaroslav.libretorrent.ui.customviews.ColorView;

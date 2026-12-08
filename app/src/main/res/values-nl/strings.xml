@@ -36,8 +36,6 @@
     <string name="file">Bestand</string>
     <string name="folder">Map</string>
     <string name="finished">Voltooid</string>
-    <string name="pause_all">Alles pauzeren</string>
-    <string name="resume_all">Alles hervatten</string>
     <string name="all">Alles</string>
     <string name="details">Details</string>
     <string name="stats">Statistieken</string>
@@ -141,7 +139,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Downloaden…</string>
     <string name="torrent_status_seeding">Seeden…</string>
-    <string name="torrent_status_paused">Gepauzeerd</string>
+    <string name="torrent_status_paused">Gestopt</string>
     <string name="torrent_status_stopped">Gestopt</string>
     <string name="torrent_status_checking">Controleren…</string>
     <string name="torrent_status_finished">Voltooid</string>

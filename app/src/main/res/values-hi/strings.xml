@@ -36,8 +36,6 @@
     <string name="file">फाइल</string>
     <string name="folder">फोल्डर</string>
     <string name="finished">समाप्त</string>
-    <string name="pause_all">सभी रोकें</string>
-    <string name="resume_all">सभको पुनरारंभ करें</string>
     <string name="all">सभी</string>
     <string name="details">विवरण</string>
     <string name="stats">आँकड़े</string>
@@ -122,7 +120,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">डाउनलोड हो रहा है…</string>
     <string name="torrent_status_seeding">सीडिंग…</string>
-    <string name="torrent_status_paused">रुका हुआ</string>
+    <string name="torrent_status_paused">रोका हुआ</string>
     <string name="torrent_status_stopped">रोका हुआ</string>
     <string name="torrent_status_checking">जाँच हो रही है…</string>
     <string name="torrent_status_finished">समाप्त</string>

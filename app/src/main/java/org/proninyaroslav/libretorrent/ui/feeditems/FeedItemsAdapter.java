@@ -31,9 +31,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.proninyaroslav.libretorrent.R;
+import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
-import org.proninyaroslav.libretorrent.databinding.ItemFeedItemsListBinding;
+import com.mitroshenkov.bitmellis.databinding.ItemFeedItemsListBinding;
 import org.proninyaroslav.libretorrent.ui.Selectable;
 
 import java.text.DateFormat;

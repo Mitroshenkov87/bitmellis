@@ -115,7 +115,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Atsiunčiama…</string>
     <string name="torrent_status_seeding">Skleidžiama…</string>
-    <string name="torrent_status_paused">Pauzė</string>
+    <string name="torrent_status_paused">Sustabdyta</string>
     <string name="torrent_status_stopped">Sustabdyta</string>
     <string name="torrent_status_checking">Tikrinama…</string>
     <string name="torrent_status_finished">Pabaigta</string>
@@ -537,8 +537,6 @@
     <string name="session_stats_dht_nodes">DHT mazgai: %1$d</string>
     <string name="switch_off">Išjungta</string>
     <string name="apply">Pritaikyti</string>
-    <string name="resume_all">Tęsti visus</string>
-    <string name="pause_all">Sustabdyti visus</string>
     <string name="all">Visi</string>
     <string name="finished">Baigta</string>
     <string name="folder">Aplankas</string>

@@ -1,6 +1,6 @@
-# SiteTorrent — Android app (fork of LibreTorrent)
+# BitMellis — Android app (fork of LibreTorrent)
 
-SiteTorrent is a free, open-source (GPL-3.0) Android app that combines a tabbed
+BitMellis is a free, open-source (GPL-3.0) Android app that combines a tabbed
 web browser, a BitTorrent engine and a media player in one app. It is a fork of
 LibreTorrent; all upstream licence notices and LICENSE.md are kept.
 Third-party components: GeckoView (MPL-2.0), libtorrent4j (MIT), uBlock Origin
@@ -19,7 +19,7 @@ libVLC 3.7.8 (LGPL-2.1+, © VideoLAN). Notices are shown in the app's About dial
   a neutral built-in start page (APK asset) is shown with a hint to type an
   address or set a home page.
 - **Downloads** — LibreTorrent's torrent engine (libtorrent4j): download,
-  pause/resume, seed, sequential download, folder/SD-card chooser, RSS feeds,
+  Start/Stop (two user states: downloading or stopped), seed, sequential download, folder/SD-card chooser, RSS feeds,
   themes, and a local HTTP stream server.
 - **Library** — downloaded media files of finished/seeding torrents (or any
   file at 100%, "All files" toggle), one-tap playback, seed on/off per torrent.
@@ -39,12 +39,12 @@ libVLC 3.7.8 (LGPL-2.1+, © VideoLAN). Notices are shown in the app's About dial
 - uBlock Origin 1.77.4 (`ublock.version` / `ublock.sha256` in gradle.properties)
 - compileSdk 37.2 (required by GeckoView 161 and Compose BOM 2026.12 AAR
   metadata), targetSdk 36, minSdk 35
-- applicationId `com.mitroshenkov.sitetorrent`, app name "SiteTorrent"
+- applicationId `com.mitroshenkov.bitmellis`, app name "BitMellis"
   (the Java/Kotlin namespace stays `org.proninyaroslav.libretorrent` to keep
   the fork close to upstream)
 
 ## UI principles
-- Dark theme by default, Material 3, clear labelled icons. Not cluttered, no
+- Very dark honey theme by default (background #0D0B08, primary #F2A91E), Material 3, clear labelled icons. Not cluttered, no
   hidden gestures.
 - Universal for phones and tablets, free rotation (see "Adaptive layout").
 - Adaptive navigation, always visible, three labelled sections: Site,
@@ -84,8 +84,8 @@ libVLC 3.7.8 (LGPL-2.1+, © VideoLAN). Notices are shown in the app's About dial
   use `-PstAbi=x86_64` for an emulator).
 - Release is R8-minified with keep rules for GeckoView, libtorrent4j and libVLC.
 - Signing: release uses the keystore from the environment variables
-  `SITETORRENT_KEYSTORE_FILE`, `SITETORRENT_KEYSTORE_PASSWORD`,
-  `SITETORRENT_KEY_ALIAS`, `SITETORRENT_KEY_PASSWORD` when set, else
+  `BITMELLIS_KEYSTORE_FILE`, `BITMELLIS_KEYSTORE_PASSWORD`,
+  `BITMELLIS_KEY_ALIAS`, `BITMELLIS_KEY_PASSWORD` when set, else
   `key.properties` in the project root (see key.properties.example), else the
   default debug signing config — so every build produces an installable APK
   without any private key.
@@ -109,8 +109,8 @@ libVLC 3.7.8 (LGPL-2.1+, © VideoLAN). Notices are shown in the app's About dial
   download enabled; external players still via "Share stream URL").
 - Stage 4: done — Library lists media files of finished/seeding downloads (or
   any file at 100%), "All files" toggle, Seed on/off per torrent.
-- Rebrand/home page: done — app name "SiteTorrent", applicationId
-  `com.mitroshenkov.sitetorrent`, `-PstAbi` ABI property, no hard-coded home
+- Rebrand/home page: done — app name "BitMellis", applicationId
+  `com.mitroshenkov.bitmellis`, `-PstAbi` ABI property, no hard-coded home
   page (built-in start page + preference + first-run dialog), address bar.
 
 ## Test hooks

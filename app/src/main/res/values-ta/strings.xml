@@ -36,8 +36,6 @@
     <string name="file">கோப்பு</string>
     <string name="folder">கோப்புறை</string>
     <string name="finished">முடிந்தது</string>
-    <string name="pause_all">அனைத்தையும் இடைநிறுத்துங்கள்</string>
-    <string name="resume_all">அனைத்தையும் மீண்டும் தொடங்குங்கள்</string>
     <string name="all">அனைத்தும்</string>
     <string name="details">விவரங்கள்</string>
     <string name="stats">புள்ளிவிவரங்கள்</string>
@@ -144,7 +142,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">பதிவிறக்குகிறது…</string>
     <string name="torrent_status_seeding">விதைப்பு…</string>
-    <string name="torrent_status_paused">இடைநிறுத்தப்பட்டது</string>
+    <string name="torrent_status_paused">நிறுத்தப்பட்டது</string>
     <string name="torrent_status_stopped">நிறுத்தப்பட்டது</string>
     <string name="torrent_status_checking">சரிபார்க்கிறது…</string>
     <string name="torrent_status_finished">முடிந்தது</string>

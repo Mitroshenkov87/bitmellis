@@ -35,8 +35,6 @@
     <string name="close_navigation_drawer">Zamknij menu nawigacji</string>
     <string name="file">Plik</string>
     <string name="finished">Zakończone</string>
-    <string name="pause_all">Wstrzymaj wszystko</string>
-    <string name="resume_all">Wznów wszystko</string>
     <string name="all">Wszystko</string>
     <string name="details">Szczegóły</string>
     <string name="stats">Statystyki</string>
@@ -143,7 +141,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">Pobieranie…</string>
     <string name="torrent_status_seeding">Seedowanie…</string>
-    <string name="torrent_status_paused">Wstrzymany</string>
+    <string name="torrent_status_paused">Zatrzymany</string>
     <string name="torrent_status_stopped">Zatrzymany</string>
     <string name="torrent_status_checking">Sprawdzanie…</string>
     <string name="torrent_status_finished">Zakończony</string>

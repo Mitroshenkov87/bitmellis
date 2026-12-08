@@ -36,8 +36,6 @@
     <string name="file">文件</string>
     <string name="folder">文件夹</string>
     <string name="finished">完成</string>
-    <string name="pause_all">全部暂停</string>
-    <string name="resume_all">全部继续</string>
     <string name="all">全部</string>
     <string name="details">详情</string>
     <string name="stats">统计</string>
@@ -144,7 +142,7 @@
     <string name="peers_template">%1$d/%2$d</string>
     <string name="torrent_status_downloading">下载中…</string>
     <string name="torrent_status_seeding">做种中…</string>
-    <string name="torrent_status_paused">已暂停</string>
+    <string name="torrent_status_paused">已停止</string>
     <string name="torrent_status_stopped">已停止</string>
     <string name="torrent_status_checking">校验中…</string>
     <string name="torrent_status_finished">已完成</string>
