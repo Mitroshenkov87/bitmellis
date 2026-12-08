@@ -766,12 +766,25 @@ ensure_app() {
   return 1
 }
 
+# Compose dropdowns are separate popup windows without their main-window test
+# tags. Dismiss the Site browser popup before looking for main-window nodes.
+dismiss_menus() {
+  dump_ui || return 0
+  if find_node "text:Home page… && in:content || text:Home page\.\.\. && in:content" > /dev/null; then
+    log "dismissing an open popup menu with Back"
+    ash input keyevent KEYCODE_BACK
+    sleep 1
+    dump_ui > /dev/null || true
+  fi
+}
+
 # go_section Site|Downloads|Library (shell navigation, SPEC test tags).
 go_section() {
+  dismiss_menus
   local tag
   tag="shell_nav_$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
   local q="tag:${tag} || text:$1"
-  tap_node "${q}" || { open_shell; dismiss_home_dialog || true; tap_node "${q}"; }
+  tap_node "${q}" || { open_shell; dismiss_menus; dismiss_home_dialog || true; tap_node "${q}"; }
 }
 
 # Display rotation helpers. user_rotation 0 is the natural orientation, which
@@ -3649,6 +3662,7 @@ settings_open_check() {
 step_settings_entrypoints() {
   ensure_app "13) Settings entries" || { record "13) Settings entries" FAIL "app not healthy"; return 1; }
 
+  dismiss_menus
   go_section Site > /dev/null 2>&1 || true
   sleep 2
   if tap_node "tag:browser_settings_button"; then
@@ -3658,15 +3672,20 @@ step_settings_entrypoints() {
     record "13a) Site toolbar gear" FAIL "browser_settings_button not found"
   fi
 
+  dismiss_menus
   go_section Site > /dev/null 2>&1 || true
   sleep 2
-  if tap_node "text:Browser menu" && tap_node "tag:browser_menu_settings"; then
-    settings_open_check "13b) Site menu Settings" 13b-site-menu-settings || true
+  # text: also matches content-desc; TextView selects the popup label rather
+  # than the toolbar gear, whose content description is also "Settings".
+  if tap_node "text:Browser menu" && tap_node "tag:browser_menu_settings || text:Settings && class:android.widget.TextView && in:content"; then
+    settings_open_check "13b) Site menu Settings" 13b-site-menu-settings || { dismiss_menus; true; }
   else
     shot 13b-site-menu-settings
-    record "13b) Site menu Settings" FAIL "Site overflow or browser_menu_settings not found"
+    record "13b) Site menu Settings" FAIL "Site overflow or Settings menu item not found"
+    dismiss_menus
   fi
 
+  dismiss_menus
   go_section Library > /dev/null 2>&1 || true
   sleep 2
   if tap_node "tag:library_settings_button"; then
@@ -3676,6 +3695,7 @@ step_settings_entrypoints() {
     record "13c) Library gear" FAIL "library_settings_button not found"
   fi
 
+  dismiss_menus
   go_section Downloads > /dev/null 2>&1 || true
   sleep 2
   if tap_node "id:settings_menu || text:Settings && in:search_bar"; then
@@ -3692,6 +3712,7 @@ step_settings_entrypoints() {
     "Library|13g-nav-library|tag:library_settings_button" \
     "Settings|13h-nav-settings|text:Downloads && in:header_fragment"; do
     IFS='|' read -r tab name marker <<< "${spec}"
+    dismiss_menus
     go_section "${tab}" > /dev/null 2>&1 || true
     sleep 2
     dump_ui_hard > /dev/null || true
@@ -3711,6 +3732,7 @@ step_settings_entrypoints() {
     fi
   done
 
+  dismiss_menus
   set_orientation landscape
   sleep 2
   dump_ui_hard > /dev/null || true
