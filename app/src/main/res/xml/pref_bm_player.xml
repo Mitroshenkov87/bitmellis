@@ -9,9 +9,11 @@
         android:defaultValue="3000"
         android:entries="@array/bm_player_hide_delay_entries"
         android:entryValues="@array/bm_player_hide_delay_values"
+        android:icon="@drawable/ic_bm_timer_24px"
         android:key="@string/pref_key_player_hide_delay"
         android:persistent="true"
         android:title="@string/pref_player_hide_delay_title"
+        android:widgetLayout="@layout/pref_widget_chevron"
         app:singleLineTitle="false"
         app:useSimpleSummaryProvider="true" />
 
@@ -19,9 +21,11 @@
         android:defaultValue="10"
         android:entries="@array/bm_player_seek_step_entries"
         android:entryValues="@array/bm_player_seek_step_values"
+        android:icon="@drawable/ic_bm_seek_24px"
         android:key="@string/pref_key_player_seek_step"
         android:persistent="true"
         android:title="@string/pref_player_seek_step_title"
+        android:widgetLayout="@layout/pref_widget_chevron"
         app:singleLineTitle="false"
         app:useSimpleSummaryProvider="true" />
 
@@ -29,12 +33,16 @@
         android:defaultValue="auto"
         android:entries="@array/bm_player_audio_language_entries"
         android:entryValues="@array/bm_player_audio_language_values"
+        android:icon="@drawable/ic_bm_audio_24px"
         android:key="@string/pref_key_player_audio_language"
         android:persistent="true"
         android:title="@string/pref_player_audio_language_title"
+        android:widgetLayout="@layout/pref_widget_chevron"
         app:singleLineTitle="false"
         app:useSimpleSummaryProvider="true" />
 
     <org.proninyaroslav.libretorrent.ui.settings.customprefs.SummaryPreference
-        android:summary="@string/settings_player_info" />
+        android:icon="@drawable/ic_bm_movie_24px"
+        android:summary="@string/settings_player_info"
+        android:title="@string/settings_player_info_title" />
 </PreferenceScreen>

@@ -15,7 +15,6 @@ import androidx.appcompat.app.AppCompatDelegate;
 
 import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
-import org.proninyaroslav.libretorrent.core.model.data.preferences.PrefTheme;
 import org.proninyaroslav.libretorrent.core.settings.SettingsRepository;
 import org.proninyaroslav.libretorrent.core.utils.LocaleHelper;
 
@@ -98,14 +97,7 @@ public abstract class ThemeActivity extends AppCompatActivity implements SharedP
     }
 
     private void onThemeChange() {
-        PrefTheme theme = pref.theme();
-        int mode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
-        if (theme instanceof PrefTheme.Light) {
-            mode = AppCompatDelegate.MODE_NIGHT_NO;
-        } else if (theme instanceof PrefTheme.Dark) {
-            mode = AppCompatDelegate.MODE_NIGHT_YES;
-        }
-        AppCompatDelegate.setDefaultNightMode(mode);
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
     }
 
     private void onLocaleChange() {

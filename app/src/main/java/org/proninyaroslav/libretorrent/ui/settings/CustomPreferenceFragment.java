@@ -116,7 +116,8 @@ public abstract class CustomPreferenceFragment extends PreferenceFragmentCompat 
 
     private void showMaterialTimePicker(TimePickerPreference timePickerPreference) {
         final String tag = timePickerPreference.getKey() + "_time_picker";
-        var builder = new MaterialTimePicker.Builder();
+        var builder = new MaterialTimePicker.Builder()
+                .setTheme(R.style.ThemeOverlay_App_MaterialTimePicker);
 
         var minutesAfterMidnight = timePickerPreference.getTime();
         int hours = minutesAfterMidnight / 60;

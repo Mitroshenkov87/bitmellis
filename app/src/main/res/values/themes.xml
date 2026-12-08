@@ -63,6 +63,7 @@
         <item name="actionBarTheme">@style/ThemeOverlay.Material3.ActionBar</item>
         <item name="actionModeBackground">?attr/colorSurfaceContainer</item>
         <item name="materialSearchBarStyle">@style/Widget.App.SearchBar</item>
+        <item name="materialSwitchStyle">@style/Widget.App.MaterialSwitch.Honey</item>
         <item name="appBarLayoutStyle">@style/Widget.App.AppBarLayout</item>
         <item name="floatingActionButtonStyle">@style/Widget.App.FloatingActionButton.Honey</item>
         <item name="floatingActionButtonPrimaryStyle">@style/Widget.App.FloatingActionButton.Honey</item>

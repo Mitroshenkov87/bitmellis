@@ -305,7 +305,15 @@ object SiteProfiles {
             appliedAccent = null
             return
         }
-        val applied = readableAccent(raw)
+        val opaque = raw or 0xFF000000.toInt()
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(opaque, hsl)
+        if (hsl[1] < 0.15f || ColorUtils.calculateLuminance(opaque) > 0.85) {
+            appliedAccent = null
+            Log.i(TAG, "accent: raw=${hex(raw)} applied=default (neutral)")
+            return
+        }
+        val applied = readableAccent(opaque)
         appliedAccent = Color(applied)
         Log.i(TAG, "accent: raw=${hex(raw)} applied=${hex(applied)}")
     }

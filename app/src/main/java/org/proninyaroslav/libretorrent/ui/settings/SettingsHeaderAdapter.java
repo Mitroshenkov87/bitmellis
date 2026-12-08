@@ -22,7 +22,6 @@ package org.proninyaroslav.libretorrent.ui.settings;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -95,9 +94,9 @@ public class SettingsHeaderAdapter extends CustomPreferenceGroupAdapter {
     }
 
     /*
-     * BitMellis (fix13): top-level sections as dark honey cards — surface
-     * container card with a thin outline (honey when open in two-pane),
-     * honey icon, one-line subtitle, chevron (widget layout).
+     * BitMellis: top-level sections as dark honey cards — surface container
+     * card with a thin outline (honey when open in two-pane), honey icon,
+     * two-line subtitle, chevron (widget layout).
      */
     private void stylizeHeader(@NonNull Context context, @NonNull PreferenceViewHolder holder,
                                boolean selected) {
@@ -132,9 +131,9 @@ public class SettingsHeaderAdapter extends CustomPreferenceGroupAdapter {
         }
         View summary = holder.findViewById(android.R.id.summary);
         if (summary instanceof TextView tv) {
-            tv.setMaxLines(1);
-            tv.setSingleLine(true);
-            tv.setEllipsize(TextUtils.TruncateAt.END);
+            tv.setSingleLine(false);
+            tv.setMaxLines(2);
+            tv.setEllipsize(null);
             tv.setPadding(0, Utils.dpToPx(context, 2), 0, 0);
         }
     }

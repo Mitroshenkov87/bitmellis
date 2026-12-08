@@ -148,7 +148,8 @@ object SiteMetaFetcher {
                         break
                     }
                 } catch (e: Exception) {
-                    Log.w(TAG, "fetch: icon ${c.source} ${c.url} skipped (${e.javaClass.simpleName})")
+                    Log.w(TAG, "fetch: icon ${c.source} ${c.url} skipped " +
+                            "(${e.javaClass.simpleName}: ${e.message ?: "no message"})")
                 }
             }
             val name = title ?: SiteProfiles.hostOf(base.toString())

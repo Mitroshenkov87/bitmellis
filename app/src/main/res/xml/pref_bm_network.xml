@@ -6,6 +6,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <SwitchPreferenceCompat
+        android:icon="@drawable/ic_bm_wifi_24px"
         android:key="@string/pref_key_unmetered_connections_only"
         android:persistent="false"
         android:summary="@string/pref_wifi_only_summary"
@@ -15,27 +16,33 @@
     <PreferenceCategory android:title="@string/pref_speed_category">
 
         <EditTextPreference
+            android:icon="@drawable/ic_bm_download_24px"
             android:inputType="numberDecimal"
             android:key="@string/pref_key_max_download_speed"
             android:persistent="false"
             android:title="@string/pref_max_download_speed_title"
+            android:widgetLayout="@layout/pref_widget_chevron"
             app:singleLineTitle="false" />
 
         <EditTextPreference
+            android:icon="@drawable/ic_bm_upload_24px"
             android:inputType="numberDecimal"
             android:key="@string/pref_key_max_upload_speed"
             android:persistent="false"
             android:title="@string/pref_max_upload_speed_title"
+            android:widgetLayout="@layout/pref_widget_chevron"
             app:singleLineTitle="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_network_queue_category">
 
         <EditTextPreference
+            android:icon="@drawable/ic_bm_tune_24px"
             android:inputType="numberDecimal|numberSigned"
             android:key="@string/pref_key_max_active_torrents"
             android:persistent="false"
             android:title="@string/pref_max_active_torrents_title"
+            android:widgetLayout="@layout/pref_widget_chevron"
             app:singleLineTitle="false" />
     </PreferenceCategory>
 
@@ -45,9 +52,11 @@
             android:defaultValue="0"
             android:entries="@array/bm_seed_ratio_entries"
             android:entryValues="@array/bm_seed_ratio_values"
+            android:icon="@drawable/ic_bm_block_24px"
             android:key="@string/pref_key_seed_ratio_limit"
             android:persistent="true"
             android:title="@string/pref_seed_ratio_limit_title"
+            android:widgetLayout="@layout/pref_widget_chevron"
             app:singleLineTitle="false"
             app:useSimpleSummaryProvider="true" />
 
@@ -55,9 +64,11 @@
             android:defaultValue="0"
             android:entries="@array/bm_seed_time_entries"
             android:entryValues="@array/bm_seed_time_values"
+            android:icon="@drawable/ic_bm_schedule_24px"
             android:key="@string/pref_key_seed_time_limit"
             android:persistent="true"
             android:title="@string/pref_seed_time_limit_title"
+            android:widgetLayout="@layout/pref_widget_chevron"
             app:singleLineTitle="false"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>

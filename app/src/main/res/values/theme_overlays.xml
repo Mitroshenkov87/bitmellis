@@ -140,6 +140,13 @@
         </item>
     </style>
 
+    <style name="ThemeOverlay.App.MaterialTimePicker" parent="ThemeOverlay.Material3.MaterialTimePicker">
+        <item name="colorSurface">@color/md_theme_surfaceContainerHigh</item>
+        <item name="colorOnSurface">@color/md_theme_onSurface</item>
+        <item name="colorPrimary">@color/md_theme_primary</item>
+        <item name="colorOnPrimary">@color/md_theme_onPrimary</item>
+    </style>
+
     <style name="ThemeOverlay.App.Surface" parent="">
         <item name="android:background">?attr/colorSurface</item>
     </style>

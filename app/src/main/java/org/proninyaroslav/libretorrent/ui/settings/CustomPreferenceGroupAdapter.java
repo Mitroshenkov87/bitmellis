@@ -94,9 +94,13 @@ public class CustomPreferenceGroupAdapter extends PreferenceGroupAdapter {
             title.setLineSpacing(Utils.dpToPx(context, 8), 1);
         }
         if (summary != null) {
-            summary.setPadding(0, Utils.dpToPx(context, 8), 0, 0);
+            summary.setPadding(0, Utils.dpToPx(context, 4), 0, 0);
             summary.setTextAppearance(R.style.App_Components_ListItem_SupportingText);
+            summary.setSingleLine(false);
+            summary.setMaxLines(2);
+            summary.setEllipsize(null);
         }
+        holder.itemView.setMinimumHeight(Utils.dpToPx(context, 72));
     }
 
     private void setPreferenceDrawable(@NonNull Context context, @NonNull PreferenceViewHolder holder) {

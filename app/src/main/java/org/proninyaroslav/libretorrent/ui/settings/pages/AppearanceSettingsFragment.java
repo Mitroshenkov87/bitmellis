@@ -83,8 +83,8 @@ public class AppearanceSettingsFragment extends CustomPreferenceFragment
         String keyTheme = getString(R.string.pref_key_theme);
         ListPreference theme = findPreference(keyTheme);
         if (theme != null) {
-            var themeVal = pref.theme();
-            theme.setValueIndex(themeVal.getId());
+            int index = pref.blackBackgrounds() ? 1 : 0;
+            theme.setValueIndex(PrefTheme.clampIndex(index, theme.getEntries().length));
             bindOnPreferenceChangeListener(theme);
         }
 
@@ -282,8 +282,9 @@ public class AppearanceSettingsFragment extends CustomPreferenceFragment
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
         if (preference.getKey().equals(getString(R.string.pref_key_theme))) {
-            int id = Integer.parseInt((String) newValue);
-            pref.theme(PrefTheme.fromId(id));
+            String value = (String) newValue;
+            pref.theme(PrefTheme.fromId(Integer.parseInt(value)));
+            pref.blackBackgrounds(value.equals(getString(R.string.pref_theme_black_value)));
         } else if (preference.getKey().equals(getString(R.string.pref_key_locale))) {
             String localeCode = (String) newValue;
             pref.locale(localeCode);

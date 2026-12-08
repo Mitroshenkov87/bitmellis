@@ -53,15 +53,13 @@ public class SummaryPreference extends Preference {
         super(context, attrs, defStyleAttr, defStyleRes);
 
         setLayoutResource(R.layout.pref_widget_summary);
-        /* Icon stub */
-        setIcon(android.R.color.transparent);
     }
 
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
 
-        summaryView = (TextView) holder.findViewById(R.id.summary);
+        summaryView = (TextView) holder.findViewById(android.R.id.summary);
 
         /* Disable click */
         holder.itemView.setClickable(false);

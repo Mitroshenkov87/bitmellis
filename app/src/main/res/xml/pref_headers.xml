@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- BitMellis Settings top level (fix13, Sites added in fix14): seven sections, each with an icon,
-     a one-line subtitle and a chevron. Everything from the stock
+<!-- BitMellis Settings top level: seven sections, each with a honey icon,
+     a subtitle of up to two lines and a chevron. Everything from the stock
      LibreTorrent screens is reachable under Advanced. -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">

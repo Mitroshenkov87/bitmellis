@@ -46,6 +46,12 @@
 
     <style name="Widget.App.AppBarLayout" parent="Widget.Material3.AppBarLayout">
         <item name="elevation">0dp</item>
+        <item name="android:background">?attr/colorSurfaceContainer</item>
+    </style>
+
+    <style name="Widget.App.MaterialSwitch.Honey" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@color/bm_switch_thumb</item>
+        <item name="trackTint">@color/bm_switch_track</item>
     </style>
 
     <style name="Preference.App.SwitchPreferenceCompat" parent="Preference.SwitchPreferenceCompat.Material">

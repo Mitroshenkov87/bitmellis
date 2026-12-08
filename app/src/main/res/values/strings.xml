@@ -457,10 +457,10 @@
     <string name="pref_theme_black_backgrounds_summary">Use black backgrounds in dark theme</string>
     <string name="pref_black_backgrounds">Black backgrounds</string>
     <!-- pref_theme_entries -->
-    <string name="pref_theme_entries_0">Light honey</string>
+    <string name="pref_theme_entries_0">Dark honey</string>
     <string name="pref_theme_entries_1">Dark honey (default)</string>
-    <string name="pref_theme_entries_2">Black</string>
-    <string name="pref_theme_entries_3">Follow system</string>
+    <string name="pref_theme_entries_2">Black (AMOLED)</string>
+    <string name="pref_theme_entries_3">Dark honey</string>
     <string name="pref_notification_category">Notification settings</string>
     <string name="pref_torrent_finish_notify_title">Torrent finish notification</string>
     <string name="pref_torrent_finish_notify_summary">Show notification when a torrent is downloaded.</string>
@@ -719,30 +719,31 @@
     <string name="shell_download_unsupported">Downloads are not supported yet: %1$s</string>
     <string name="shell_add_torrent_failed">Could not open the add torrent screen</string>
 
-    <!-- BitMellis Settings structure (fix13) -->
+    <!-- BitMellis Settings structure -->
     <string name="settings_section_downloads">Downloads</string>
-    <string name="settings_section_downloads_summary">Folder, gallery hiding, download order</string>
+    <string name="settings_section_downloads_summary">Folder, privacy, download order</string>
     <string name="settings_section_network">Network</string>
     <string name="settings_section_network_summary">Wi-Fi only, speed limits, seeding</string>
     <string name="settings_section_player">Player</string>
-    <string name="settings_section_player_summary">Seek step, controls, audio language</string>
+    <string name="settings_section_player_summary">Controls, seek step, audio</string>
     <string name="settings_section_site_browser">Site browser</string>
-    <string name="settings_section_site_browser_summary">Home page, ad blocking, browsing data</string>
+    <string name="settings_section_site_browser_summary">Home page, ad blocking, data</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_appearance_summary">Theme and language</string>
     <string name="settings_section_advanced">Advanced</string>
-    <string name="settings_section_advanced_summary">Engine, connection, storage, RSS, scheduling</string>
+    <string name="settings_section_advanced_summary">Storage, network, playback and app controls</string>
 
     <string name="settings_downloads_folder_category">Folder</string>
     <string name="settings_downloads_new_torrents_category">New torrents</string>
     <string name="pref_default_sequential_title">Sequential download by default</string>
-    <string name="pref_default_sequential_summary">Pre-selects “Sequential download” on the add screen (watch while downloading)</string>
+    <string name="pref_default_sequential_summary">Pre-select sequential download on the add screen</string>
     <string name="pref_default_first_last_title">Download first and last pieces first</string>
-    <string name="pref_default_first_last_summary">Pre-selects it on the add screen (faster video preview)</string>
-    <string name="settings_never_autostart_info">Torrents are always added stopped and never start on their own. Use Start/Stop in the list.</string>
+    <string name="pref_default_first_last_summary">Pre-select faster video preview on the add screen</string>
+    <string name="settings_never_autostart_title">Manual Start/Stop</string>
+    <string name="settings_never_autostart_info">Torrents are always added stopped; they never start automatically.</string>
 
     <string name="pref_wifi_only_title">Wi-Fi only</string>
-    <string name="pref_wifi_only_summary">Download and upload only on unmetered networks (Wi-Fi, Ethernet)</string>
+    <string name="pref_wifi_only_summary">Use unmetered networks only (Wi-Fi, Ethernet)</string>
     <string name="settings_network_queue_category">Queue</string>
     <string name="pref_max_active_torrents_queue_summary">Used when the download queue is on (Advanced › Limits and queue). -1 = unlimited</string>
     <string name="settings_network_seeding_category">Seeding</string>
@@ -753,13 +754,14 @@
     <string name="pref_player_hide_delay_title">Hide player controls after</string>
     <string name="pref_player_seek_step_title">Seek step</string>
     <string name="pref_player_audio_language_title">Default audio language</string>
+    <string name="settings_player_info_title">Playback defaults</string>
     <string name="settings_player_info">Applies to the next video you open.</string>
 
     <string name="pref_site_home_page_title">Home page</string>
     <string name="pref_site_home_page_builtin">Built-in start page</string>
     <string name="pref_site_home_page_dialog_msg">Leave empty for the built-in start page.</string>
     <string name="pref_site_ublock_title">uBlock Origin</string>
-    <string name="pref_site_ublock_summary">Bundled and always active: blocks ads and trackers. Filter lists: Site › menu › uBlock Origin.</string>
+    <string name="pref_site_ublock_summary">Always on. Filter lists: Site › menu › uBlock Origin.</string>
     <string name="pref_site_clear_data_title">Clear browsing data</string>
     <string name="pref_site_clear_data_summary">Cookies, logins, site storage, cache and history</string>
     <string name="pref_site_clear_data_dialog_title">Clear browsing data?</string>
@@ -770,17 +772,17 @@
 
     <string name="settings_adv_engine_category">Engine</string>
     <string name="settings_adv_app_category">App</string>
-    <string name="settings_adv_storage_summary">POSIX disk I/O, watch folder, move after download, .torrent files</string>
-    <string name="settings_adv_connection_summary">DHT, LSD, PeX, UPnP, ports, encryption, proxy, I2P, anonymous mode, IP filter</string>
-    <string name="settings_adv_limits_summary">Connections, download queue (auto-manage), active torrents</string>
-    <string name="settings_adv_behavior_summary">Roaming, default trackers, keep alive, battery and charging</string>
+    <string name="settings_adv_storage_summary">Disk I/O, watch folder, completed-file moves</string>
+    <string name="settings_adv_connection_summary">Proxy, I2P, DHT, ports, encryption and IP filter</string>
+    <string name="settings_adv_limits_summary">Connections, queue and active torrents</string>
+    <string name="settings_adv_behavior_summary">Roaming, trackers, battery and charging</string>
     <string name="settings_adv_notifications">Display and notifications</string>
-    <string name="settings_adv_notifications_summary">Black backgrounds, finish notification, status bar notification</string>
+    <string name="settings_adv_notifications_summary">Black background, finish and status notifications</string>
     <string name="settings_adv_scheduling_summary">Scheduled shutdown</string>
-    <string name="settings_adv_feed_summary">RSS feed refresh and item settings</string>
-    <string name="settings_adv_streaming_summary">Local HTTP stream server used by the player</string>
+    <string name="settings_adv_feed_summary">RSS refresh and item settings</string>
+    <string name="settings_adv_streaming_summary">Local HTTP server for the player</string>
     <string name="settings_adv_autostart_title">Torrents never start on their own</string>
-    <string name="settings_adv_autostart_summary">Start after adding, start on boot, scheduled start and RSS auto-start of the original engine are turned off.</string>
+    <string name="settings_adv_autostart_summary">Adding, boot, schedules and RSS never start a torrent.</string>
 
     <!-- BitMellis site profiles (fix14) -->
     <string name="settings_section_sites">Sites</string>

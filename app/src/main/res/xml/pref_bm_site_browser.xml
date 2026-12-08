@@ -11,6 +11,7 @@
         android:key="@string/pref_key_site_home_page"
         android:persistent="false"
         android:title="@string/pref_site_home_page_title"
+        android:widgetLayout="@layout/pref_widget_chevron"
         app:singleLineTitle="false" />
 
     <Preference
@@ -28,5 +29,6 @@
         android:persistent="false"
         android:summary="@string/pref_site_clear_data_summary"
         android:title="@string/pref_site_clear_data_title"
+        android:widgetLayout="@layout/pref_widget_chevron"
         app:singleLineTitle="false" />
 </PreferenceScreen>

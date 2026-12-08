@@ -9,12 +9,15 @@
     <PreferenceCategory android:title="@string/settings_downloads_folder_category">
 
         <Preference
+            android:icon="@drawable/ic_bm_folder_24px"
             android:key="@string/pref_key_download_location"
             android:persistent="false"
             android:title="@string/pref_download_location_title"
+            android:widgetLayout="@layout/pref_widget_chevron"
             app:singleLineTitle="false" />
 
         <SwitchPreferenceCompat
+            android:icon="@drawable/ic_bm_visibility_off_24px"
             android:key="@string/pref_key_hide_downloads_from_gallery"
             android:persistent="false"
             android:summary="@string/pref_hide_downloads_gallery_summary"
@@ -26,6 +29,7 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
+            android:icon="@drawable/ic_bm_download_24px"
             android:key="@string/add_torrent_sequential_download"
             android:persistent="true"
             android:summary="@string/pref_default_sequential_summary"
@@ -34,6 +38,7 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
+            android:icon="@drawable/ic_bm_seek_24px"
             android:key="@string/add_torrent_download_first_last_pieces"
             android:persistent="true"
             android:summary="@string/pref_default_first_last_summary"
@@ -41,6 +46,8 @@
             app:singleLineTitle="false" />
 
         <org.proninyaroslav.libretorrent.ui.settings.customprefs.SummaryPreference
-            android:summary="@string/settings_never_autostart_info" />
+            android:icon="@drawable/ic_bm_block_24px"
+            android:summary="@string/settings_never_autostart_info"
+            android:title="@string/settings_never_autostart_title" />
     </PreferenceCategory>
 </PreferenceScreen>

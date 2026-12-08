@@ -5,7 +5,8 @@
     android:id="@+id/coordinator_layout"
     style="@style/ThemeOverlay.App.Surface"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar_layout"

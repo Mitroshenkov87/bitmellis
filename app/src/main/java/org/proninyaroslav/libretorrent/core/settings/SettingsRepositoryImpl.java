@@ -376,16 +376,24 @@ public class SettingsRepositoryImpl implements SettingsRepository {
 
     @Override
     public PrefTheme theme() {
-        var json = pref.getString(appContext.getString(R.string.pref_key_theme), null);
-        if (json == null) {
+        var key = appContext.getString(R.string.pref_key_theme);
+        var stored = pref.getAll().get(key);
+        if (stored instanceof Number index) {
+            return PrefTheme.fromId(index.intValue());
+        }
+        if (!(stored instanceof String json)) {
             return Default.theme;
-        } else {
-            try {
-                return moshi.adapter(PrefTheme.class).fromJson(json);
-            } catch (IOException e) {
-                Log.e(TAG, "Unable to decode theme", e);
-                return Default.theme;
+        }
+        try {
+            var value = json.trim();
+            if (value.matches("-?\\d+")) {
+                return PrefTheme.fromId(Integer.parseInt(value));
             }
+            var decoded = moshi.adapter(PrefTheme.class).fromJson(value);
+            return decoded == null ? Default.theme : PrefTheme.fromId(decoded.getId());
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to decode theme", e);
+            return Default.theme;
         }
     }
 

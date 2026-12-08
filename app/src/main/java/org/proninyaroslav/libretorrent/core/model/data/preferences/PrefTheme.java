@@ -50,15 +50,13 @@ public abstract sealed class PrefTheme permits PrefTheme.Dark, PrefTheme.Light, 
     }
 
     public static PrefTheme fromId(int id) {
-        switch (id) {
-            case 1 -> {
-                return new Light();
-            }
-            case 2 -> {
-                return new Dark();
-            }
-        }
+        return new Dark();
+    }
 
-        return new System();
+    public static int clampIndex(int index, int entryCount) {
+        if (entryCount <= 0) {
+            return 0;
+        }
+        return Math.max(0, Math.min(index, entryCount - 1));
     }
 }

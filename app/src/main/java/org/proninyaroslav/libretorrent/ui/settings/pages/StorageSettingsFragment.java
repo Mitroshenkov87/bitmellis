@@ -373,18 +373,40 @@ public class StorageSettingsFragment extends CustomPreferenceFragment
             }
         }
 
-        new MaterialAlertDialogBuilder(activity)
+        var content = activity.getLayoutInflater().inflate(R.layout.dialog_download_location, null);
+        android.widget.RadioGroup group = content.findViewById(R.id.download_location_list);
+        final androidx.appcompat.app.AlertDialog[] dialogRef = new androidx.appcompat.app.AlertDialog[1];
+        for (int i = 0; i < items.size(); i++) {
+            var button = new android.widget.RadioButton(activity);
+            button.setId(View.generateViewId());
+            button.setText(labels[i]);
+            button.setTextAppearance(R.style.TextAppearance_Material3_BodyLarge);
+            button.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            button.setMinHeight(Utils.dpToPx(activity, 64));
+            button.setPadding(0, Utils.dpToPx(activity, 8), 0, Utils.dpToPx(activity, 8));
+            int index = i;
+            button.setOnClickListener((v) -> {
+                if (dialogRef[0] != null)
+                    dialogRef[0].dismiss();
+                Item item = items.get(index);
+                if (item.isCustom())
+                    pickCustomFolder();
+                else if (item.path() != null)
+                    applyDownloadFolder(preference, item.path());
+            });
+            group.addView(button, new android.widget.RadioGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        group.check(group.getChildAt(checked).getId());
+        dialogRef[0] = new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.pref_download_location_dialog_title)
-                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
-                    dialog.dismiss();
-                    Item item = items.get(which);
-                    if (item.isCustom())
-                        pickCustomFolder();
-                    else if (item.path() != null)
-                        applyDownloadFolder(preference, item.path());
-                })
+                .setView(content)
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .create();
+        dialogRef[0].setOnShowListener((d) -> content.post(() ->
+                ((androidx.core.widget.NestedScrollView) content).scrollTo(0, 0)));
+        dialogRef[0].show();
     }
 
     private void pickCustomFolder() {
