@@ -24,8 +24,12 @@
 #      e3) pause via player_playpause (state=Paused, position frozen)
 #      e4) resume via player_playpause (state=Playing, position advances)
 #      e5) player_fwd jumps the logged position forward by >= 8 s
-#      e6) player controls in the bottom bar (no centre overlay)
-#                                -> 05e-player-controls
+#      e6) player controls in the bottom bar (no centre overlay): play/pause
+#      centre below 70% of the screen height, seek bar above the buttons and
+#      clear of player_close (dump bounds)  -> 05e-player-controls
+#      Every player action first reveals the auto-hidden (~3 s) controls with
+#      a tap on the video area (reveal_player_controls) and taps/shoots from
+#      that same dump.
 #      e7) player_fullscreen toggle -> landscape, controls -> 05f-player-landscape-controls
 #      e1) the expanded player survives a system rotation to landscape (05c)
 #      e2) the player is closed via player_close (verified by a dump) and the
@@ -51,6 +55,11 @@
 # "keeps stopping") is shown and no new FATAL entry hit the crash buffer.
 # A crash is recorded as FAIL, the dialog is dismissed, MainShellActivity is
 # relaunched once and the run continues.
+#
+# Safety: a tap can never confirm a torrent deletion (delete_guard); steps
+# that need the torrent list verify it with a fresh dump (to_torrent_list:
+# row + pause_button + global_toggle_fab, no action mode/dialog) and never tap
+# cached coordinates.
 #
 # Every step continues on failure and is recorded as PASS/FAIL/WARN in
 # summary.md (and $GITHUB_STEP_SUMMARY). Exit status is non-zero if the
@@ -232,6 +241,9 @@ conditions joined by "&&". Conditions:
   tag:<name>     resource-id equals <name> exactly (Compose test tag)
   class:<name>   class equals <name>
   in:<name>      has an ancestor whose resource-id matches like id:
+  notin:<name>   has NO ancestor whose resource-id matches like id:
+
+bounds <xml> <query> -> "x1 y1 x2 y2" of the best match (exit 1 if none)
 """
 import re
 import sys
@@ -265,6 +277,8 @@ def cond_ok(node, ancestors, cond):
         return cls == pat
     if kind == "in":
         return any(id_match(a.get("resource-id", ""), pat) for a in ancestors)
+    if kind == "notin":
+        return not any(id_match(a.get("resource-id", ""), pat) for a in ancestors)
     return False
 
 
@@ -312,6 +326,12 @@ def main():
         if hit is None:
             sys.exit(1)
         print(hit[1][0], hit[1][1])
+    elif cmd == "bounds":
+        hit = find(root, sys.argv[3]) if root is not None else None
+        if hit is None:
+            sys.exit(1)
+        m = re.findall(r"-?\d+", hit[2].get("bounds", ""))
+        print(" ".join(m[:4]))
     elif cmd == "findtext":
         # findtext <xml> <query> -> text (or content-desc) of the best match
         hit = find(root, sys.argv[3]) if root is not None else None
@@ -333,6 +353,12 @@ def main():
         if not any(id_match(n.get("resource-id", ""), "aerr_close")
                    or id_match(n.get("resource-id", ""), "aerr_wait")
                    for n in root.iter("node")):
+            # Fallback: an ANR/crash dialog without the aerr_* ids.
+            for n in root.iter("node"):
+                t = (n.get("text") or "").strip()
+                if re.search(r"isn.t responding|has stopped|keeps stopping", t, re.I):
+                    print(t)
+                    sys.exit(0)
             sys.exit(1)
         title = ""
         for n in root.iter("node"):
@@ -353,6 +379,10 @@ PY
 # find_node <query> -> "x y" in the last dump.
 find_node() { python3 -I "${UI_PY}" find "${UI_XML}" "$1"; }
 text_lines() { python3 -I "${UI_PY}" texts "${UI_XML}"; }
+# Text of the first node matching <query> in the last dump ("" if none).
+find_node_text() { python3 -I "${UI_PY}" findtext "${UI_XML}" "$1"; }
+# node_bounds <query> -> "x1 y1 x2 y2" in the last dump.
+node_bounds() { python3 -I "${UI_PY}" bounds "${UI_XML}" "$1"; }
 # id_texts <id>...: "<id>=<text>" lines from the last dump.
 id_texts() { python3 -I "${UI_PY}" idtexts "${UI_XML}" "$@"; }
 # aerr_title: title of a system crash/ANR dialog in the last dump (exit 1 if none).
@@ -361,11 +391,47 @@ aerr_title() { python3 -I "${UI_PY}" aerr "${UI_XML}"; }
 # ui_has <query>: true if the current screen has a matching node (fresh dump).
 ui_has() { dump_ui && find_node "$1" > /dev/null; }
 
+# SAFETY (run8b/run9 phone g/f): a tap must never be able to confirm a torrent
+# deletion. While a delete confirmation is on screen only Cancel may be
+# tapped (anything else cancels the dialog instead), and a node whose
+# text/desc says "Delete" is never tapped.
+DELETE_DIALOG_RE='Delete selected torrent|Delete with downloaded files|Deleting(…|\.\.\.)'
+CANCEL_Q='id:button2 && text:(Cancel|CANCEL) || text:(Cancel|CANCEL) && in:buttonPanel || text:(Cancel|CANCEL)'
+
+# cancel_dialog_fresh: tap Cancel of a dialog in the LAST dump (exit 1 if none).
+cancel_dialog_fresh() {
+  local xy x y
+  xy="$(find_node "${CANCEL_Q}")" || return 1
+  read -r x y <<< "${xy}"
+  ash input tap "${x}" "${y}"
+  log "cancelled a dialog (Cancel at ${x},${y})"
+  sleep 1
+  return 0
+}
+
+# delete_guard <query>: 0 = tap allowed (judged on the last dump).
+delete_guard() {
+  local q="$1" t
+  case "${q}" in *Cancel*) return 0 ;; esac
+  if grep -Eqi "${DELETE_DIALOG_RE}" "${UI_XML}" 2>/dev/null; then
+    log "SAFETY: delete confirmation on screen; refusing to tap '${q}', cancelling it"
+    cancel_dialog_fresh || ash input keyevent KEYCODE_BACK
+    return 1
+  fi
+  t="$(find_node_text "${q}" 2>/dev/null)" || t=""
+  if printf '%s' "${t}" | grep -qi 'delete'; then
+    log "SAFETY: '${q}' matched a Delete control ('${t}'); not tapping"
+    return 1
+  fi
+  return 0
+}
+
 # tap_node <query> [long]: dump, find, tap. Returns 1 if not found.
 tap_node() {
   local q="$1" mode="${2:-}" xy x y
   dump_ui || return 1
   xy="$(find_node "${q}")" || return 1
+  delete_guard "${q}" || return 1
   read -r x y <<< "${xy}"
   if [ "${mode}" = "long" ]; then
     ash input swipe "${x}" "${y}" "${x}" "${y}" 1000
@@ -382,6 +448,7 @@ tap_node() {
 tap_node_fresh() {
   local q="$1" mode="${2:-}" xy x y
   xy="$(find_node "${q}")" || return 1
+  delete_guard "${q}" || return 1
   read -r x y <<< "${xy}"
   if [ "${mode}" = "long" ]; then
     ash input swipe "${x}" "${y}" "${x}" "${y}" 1000
@@ -406,6 +473,46 @@ wait_for() {
 }
 
 FOREIGN_DIALOGS=0
+# names_app <title>: the dialog text names our app (label or package).
+names_app() { printf '%s' "$1" | grep -Eqi "${APP_LABEL}|${PKG//./\\.}"; }
+
+# clear_foreign_dialogs: crash/ANR dialogs of OTHER apps (run9 tablet: the
+# cold emulator's "Pixel Launcher isn't responding" survived the old single
+# Wait tap and every pre-check then called the app unhealthy). Up to 3
+# rounds, 5 s apart: tap Wait (else Close app) from a fresh dump, from the
+# 2nd round on also CLOSE_SYSTEM_DIALOGS + Back; still there -> relaunch the
+# app. A dialog naming ${APP_LABEL}/${PKG} is left for health_problem.
+# Returns 0 when no foreign dialog is left. Prints nothing on stdout.
+clear_foreign_dialogs() {
+  local title i xy x y
+  for i in 1 2 3; do
+    dump_ui > /dev/null || return 0
+    title="$(aerr_title)" || return 0
+    names_app "${title}" && return 0
+    FOREIGN_DIALOGS=$((FOREIGN_DIALOGS + 1))
+    log "foreign system dialog (round ${i}): '${title}' (not ${APP_LABEL}) -> dismissing"
+    if xy="$(find_node "id:aerr_wait || text:(Wait|WAIT)")" \
+      || xy="$(find_node "id:aerr_close || text:(Close app|Close|OK)")"; then
+      read -r x y <<< "${xy}"
+      ash input tap "${x}" "${y}" > /dev/null
+    fi
+    if [ "${i}" -ge 2 ] || [ -z "${xy:-}" ]; then
+      ash am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >> "${LOG}" 2>&1 || true
+      ash input keyevent KEYCODE_BACK > /dev/null
+    fi
+    sleep 5
+  done
+  dump_ui > /dev/null || return 0
+  title="$(aerr_title)" || return 0
+  names_app "${title}" && return 0
+  log "foreign dialog '${title}' still shown after 3 rounds -> relaunching ${APP_LABEL}"
+  ash am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >> "${LOG}" 2>&1 || true
+  open_shell > /dev/null
+  dump_ui > /dev/null || return 0
+  title="$(aerr_title)" || return 0
+  names_app "${title}"
+}
+
 # Dismiss permission dialogs and crash/ANR dialogs of OTHER apps. A crash/ANR
 # dialog naming ${APP_LABEL} is left on screen for health_problem to record.
 dismiss_system_dialogs() {
@@ -414,13 +521,8 @@ dismiss_system_dialogs() {
   for i in 1 2 3; do
     dump_ui || return 0
     if title="$(aerr_title)"; then
-      if printf '%s' "${title}" | grep -qi "${APP_LABEL}"; then
-        return 0
-      fi
-      FOREIGN_DIALOGS=$((FOREIGN_DIALOGS + 1))
-      log "foreign system dialog: '${title}' (not ${APP_LABEL}) -> dismissing"
-      tap_node "id:aerr_wait" || tap_node "id:aerr_close" || ash input keyevent KEYCODE_BACK
-      sleep 2
+      names_app "${title}" && return 0
+      clear_foreign_dialogs || true
       continue
     fi
     if find_node "${q}" > /dev/null; then
@@ -463,17 +565,24 @@ open_shell() {
 # or "activity:<why>". Leaves a fresh dump in ${UI_XML}.
 health_problem() {
   local focus n
+  clear_foreign_dialogs || true
   focus="$(focus_info)"
-  dump_ui || true
+  dump_ui > /dev/null || true
   n="$(crash_count)"
   local title=""
   title="$(aerr_title 2>/dev/null)" || title=""
   if printf '%s' "${focus}" | grep -Eq "${CRASH_FOCUS_RE}"; then
     echo "crash:crash dialog in focus (${focus:0:160})"
-  elif [ -n "${title}" ] && printf '%s' "${title}" | grep -qi "${APP_LABEL}"; then
+  elif [ -n "${title}" ] && names_app "${title}"; then
     echo "crash:system dialog '${title}'"
   elif [ -n "${title}" ]; then
-    echo "focus:foreign system dialog '${title}'"
+    # A dialog of another app that survived clear_foreign_dialogs: never a
+    # reason to call our app unhealthy; only check that it still runs.
+    if [ -z "$(app_pid)" ]; then
+      echo "focus:${PKG} not running (foreign dialog '${title}' on top)"
+    else
+      log "health: ignoring foreign system dialog '${title}' (${PKG} running)"
+    fi
   elif grep -Eq "${CRASH_UI_RE}" "${UI_XML}" 2>/dev/null; then
     echo "crash:crash dialog on screen ($(grep -Eo "${CRASH_UI_RE}" "${UI_XML}" | head -n 1))"
   elif [ "${n:-0}" -gt "${CRASH_SEEN}" ]; then
@@ -641,6 +750,12 @@ ash settings put system screen_off_timeout 1800000 || true
 # No "Viewing full screen / Got it" cling when the player goes immersive: it
 # takes focus and hides the app window from uiautomator.
 ash settings put secure immersive_mode_confirmations confirmed || true
+# Cold emulators show ANR dialogs of system apps (run9: "Pixel Launcher isn't
+# responding"). Hide background ANR/error dialogs where the build allows it;
+# our own crashes are still detected via the crash buffer and logcat.
+ash settings put global hide_error_dialogs 1 || true
+ash settings put secure anr_show_background 0 || true
+ash settings put global anr_show_background 0 || true
 ash svc power stayon true || true
 ash input keyevent KEYCODE_WAKEUP || true
 ash wm dismiss-keyguard || true
@@ -697,6 +812,8 @@ step_a() {
   # a0) launcher icon: home screen -> app drawer, screenshot 00-launcher-icon
   # ---------------------------------------------------------------------------
   launcher_icon_shot
+
+  clear_foreign_dialogs || log "a) foreign system dialog still shown before launch"
 
   launcher="$(ash cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "${PKG}" | tr -d '\r' | tail -n 1)"
   log "launcher activity: ${launcher}"
@@ -877,7 +994,7 @@ PY
 }
 
 ADD_Q='id:add_button || text:Add'
-ROW_Q="id:name && contains:${TORRENT_NAME_RE}"
+ROW_Q="id:name && contains:${TORRENT_NAME_RE} && notin:file_list"
 # Row Start/Stop button (view id pause_button, content-desc "Start"/"Stop").
 STOP_Q="id:pause_button && text:Stop"
 START_Q="id:pause_button && text:Start"
@@ -1157,20 +1274,65 @@ PLAY_NOTE=""
 # (tablet two-pane shows both; the list's comes first in the dump).
 OVERFLOW_Q='text:More options && in:action_mode_bar || id:action_mode_overflow || text:More options'
 
-# Leave torrent details (phone: full-screen details; tablet: two-pane, the
-# list stays visible) and any file action mode, back to the torrent list.
+# list_visible: the plain torrent list is the visible screen in the LAST dump:
+# the torrent row (id name, not a Files-tab row), its Start/Stop button
+# (id pause_button), the global FAB (hidden in list selection mode), no
+# action mode, no expanded player, no delete confirmation.
+list_visible() {
+  find_node "${ROW_Q}" > /dev/null \
+    && find_node "id:pause_button" > /dev/null \
+    && find_node "id:global_toggle_fab" > /dev/null \
+    && ! find_node "id:action_mode_bar || id:action_mode_close_button" > /dev/null \
+    && ! find_node "${PLAYER_Q}" > /dev/null \
+    && ! grep -Eqi "${DELETE_DIALOG_RE}" "${UI_XML}" 2>/dev/null
+}
+
+# to_torrent_list: back to the torrent list, verified with fresh dumps
+# (run8b phone: after e8 the Details/Files screen with a file selection was
+# still shown, g)/f) then tapped into a Delete dialog). Per round: cancel an
+# open dialog, end an action mode with Back, re-select the Downloads section
+# (the app returns to the list on re-select: closes Settings/RSS, the phone's
+# details pane and a list selection), else Back (max 6). Returns 1 if the
+# list is still not visible; never taps blind coordinates.
 to_torrent_list() {
-  local i
-  for i in 1 2 3; do
-    go_section Downloads > /dev/null 2>&1 || true
-    sleep 2
-    dump_ui || true
-    if find_node "id:pause_button" > /dev/null && ! find_node "id:action_mode_bar" > /dev/null; then
+  local i backs=0 focus
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if ! dump_ui_hard; then sleep 2; continue; fi
+    if list_visible; then
+      [ "${i}" -gt 1 ] && log "to_torrent_list: list visible (round ${i}, ${backs} Back)"
       return 0
     fi
-    ash input keyevent KEYCODE_BACK; sleep 2
+    if grep -Eqi "${DELETE_DIALOG_RE}" "${UI_XML}" 2>/dev/null \
+      || find_node "id:alertTitle || id:parentPanel || id:buttonPanel" > /dev/null; then
+      if cancel_dialog_fresh; then sleep 1; continue; fi
+    fi
+    focus="$(focus_info)"
+    if ! printf '%s' "${focus}" | grep -q "${PKG}/"; then
+      clear_foreign_dialogs || true
+      focus="$(focus_info)"
+      if ! printf '%s' "${focus}" | grep -q "${PKG}/"; then
+        log "to_torrent_list: ${PKG} not in the foreground, relaunching"
+        open_shell; dismiss_home_dialog || true
+        continue
+      fi
+    fi
+    if [ "${backs}" -ge 6 ]; then break; fi
+    if find_node "id:action_mode_bar || id:action_mode_close_button || ${PLAYER_Q}" > /dev/null; then
+      log "to_torrent_list: Back (action mode / expanded player)"
+      ash input keyevent KEYCODE_BACK; backs=$((backs + 1)); sleep 2
+      continue
+    fi
+    if [ "${i}" -le 2 ] && tap_node_fresh "tag:shell_nav_downloads || text:Downloads && notin:file_list"; then
+      sleep 2
+      continue
+    fi
+    log "to_torrent_list: Back #$((backs + 1)) (texts: $(text_lines | head -n 6 | tr '\n' ';' | cut -c1-120))"
+    ash input keyevent KEYCODE_BACK; backs=$((backs + 1)); sleep 2
   done
-  ui_has "id:pause_button"
+  dump_ui_hard || true
+  list_visible && return 0
+  log "to_torrent_list: torrent list NOT visible after ${backs} Back (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
+  return 1
 }
 
 play_from_details() {
@@ -1247,10 +1409,6 @@ play_from_details() {
   return 1
 }
 
-# Text of the first node matching <query> in the last dump ("" if none).
-find_node_text() {
-  python3 -I "${UI_PY}" findtext "${UI_XML}" "$1"
-}
 
 # wait_folder_opened <name>: the tapped folder's row left the file list
 # (its children + the ".." row are shown instead). Fresh dumps only.
@@ -1309,23 +1467,69 @@ wait_player() {
 # player_expanded: the full-screen player overlay (Compose tag) is in the dump.
 player_expanded() { ui_has "${PLAYER_Q}"; }
 
-# show_player_controls: the expanded player's controls auto-hide after ~3 s
-# while playing; tap the video centre until the transport bar
-# (tag player_playpause) is in a fresh dump. Returns 1 if the player is not
-# expanded or the controls never appeared.
-show_player_controls() {
-  local i size w h
-  for i in 1 2 3 4; do
-    dump_ui_hard || { sleep 2; continue; }
+# reveal_player_controls: the expanded player's controls auto-hide ~3 s after
+# the last interaction while playing (run8b e3-e7: the taps came too late).
+# Fresh dump: if tag:player_playpause is missing, tap the video area (centre
+# of the overlay, 45% height: nothing of the UI is there) and re-dump; up to
+# 3 taps. On success the LAST dump is fresh and shows the controls, so the
+# caller must tap/screenshot right away (tap_node_fresh, no new dump).
+# Returns 1 if the player is not expanded or the controls never appeared.
+reveal_player_controls() {
+  local i b x1 y1 x2 y2
+  for i in 0 1 2 3; do
+    dump_ui_hard || { sleep 1; continue; }
     find_node "${PLAYER_Q}" > /dev/null || return 1
     find_node "tag:player_playpause" > /dev/null && return 0
-    size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
-    w="${size%x*}"; h="${size#*x}"
-    ash input tap $((w / 2)) $((h / 2))
+    [ "${i}" -eq 3 ] && break
+    b="$(node_bounds "${PLAYER_Q}")" || return 1
+    read -r x1 y1 x2 y2 <<< "${b}"
+    ash input tap $(((x1 + x2) / 2)) $((y1 + (y2 - y1) * 45 / 100))
+    log "reveal_player_controls: tapped the video area (try $((i + 1)))"
     sleep 1
   done
-  dump_ui_hard || true
-  find_node "tag:player_playpause" > /dev/null
+  log "reveal_player_controls: controls not shown"
+  return 1
+}
+show_player_controls() { reveal_player_controls; }
+
+# player_tap <tag>: reveal the controls and tap <tag> from that same dump.
+player_tap() {
+  reveal_player_controls || return 1
+  tap_node_fresh "tag:$1"
+}
+
+# player_geometry: in the LAST dump (controls shown) the play/pause centre is
+# in the bottom 30% of the overlay (= screen) height, the seek bar is above
+# the transport buttons and does not overlap the close button. Sets
+# GEOM_MSG; returns 1 on a violation.
+GEOM_MSG=""
+player_geometry() {
+  local ob pb sb cb ox1 oy1 ox2 oy2 px1 py1 px2 py2 sx1 sy1 sx2 sy2 cx1 cy1 cx2 cy2 h cy pct ok=0
+  ob="$(node_bounds "${PLAYER_Q}")" || { GEOM_MSG="no player_overlay"; return 1; }
+  pb="$(node_bounds "tag:player_playpause")" || { GEOM_MSG="no player_playpause"; return 1; }
+  sb="$(node_bounds "tag:player_seek")" || { GEOM_MSG="no player_seek"; return 1; }
+  cb="$(node_bounds "tag:player_close")" || { GEOM_MSG="no player_close"; return 1; }
+  read -r ox1 oy1 ox2 oy2 <<< "${ob}"
+  read -r px1 py1 px2 py2 <<< "${pb}"
+  read -r sx1 sy1 sx2 sy2 <<< "${sb}"
+  read -r cx1 cy1 cx2 cy2 <<< "${cb}"
+  h=$((oy2 - oy1)); [ "${h}" -gt 0 ] || h=1
+  cy=$(((py1 + py2) / 2))
+  pct=$(((cy - oy1) * 100 / h))
+  GEOM_MSG="playpause y=${cy} (${pct}% of ${h}px), seek [${sx1},${sy1}][${sx2},${sy2}], close [${cx1},${cy1}][${cx2},${cy2}]"
+  if [ "${pct}" -le 70 ]; then
+    GEOM_MSG="play/pause NOT in the bottom 30%: ${GEOM_MSG}"; return 1
+  fi
+  if [ "${sy2}" -gt "$((py1 + 4))" ]; then
+    GEOM_MSG="seek bar not above the buttons: ${GEOM_MSG}"; return 1
+  fi
+  if [ "${sx1}" -ge "${cx2}" ] || [ "${sx2}" -le "${cx1}" ] || [ "${sy1}" -ge "${cy2}" ] || [ "${sy2}" -le "${cy1}" ]; then
+    ok=1
+  fi
+  if [ "${ok}" -ne 1 ]; then
+    GEOM_MSG="seek bar overlaps the close button: ${GEOM_MSG}"; return 1
+  fi
+  return 0
 }
 
 # last_player_pos <scheme>: last logged position= value in ms (-1 if none).
@@ -1356,8 +1560,7 @@ close_player() {
       log "close_player: Back #${i} (expanded player shown)"
       ash input keyevent KEYCODE_BACK
     else
-      show_player_controls || true
-      tap_node "tag:player_close" || true
+      player_tap player_close || true
     fi
     sleep 2
   done
@@ -1402,7 +1605,7 @@ ensure_list_clear() {
 #     the logged position stops advancing.
 player_pause_step() {
   local end paused=0 p0 p1
-  show_player_controls || { record "e3) player pause" FAIL "controls not shown (no tag:player_playpause)"; return 1; }
+  reveal_player_controls || { record "e3) player pause" FAIL "controls not shown after reveal taps (no tag:player_playpause)"; return 1; }
   tap_node_fresh "tag:player_playpause" || { record "e3) player pause" FAIL "player_playpause disappeared before the tap"; return 1; }
   end=$((SECONDS + 15))
   while [ "${SECONDS}" -lt "${end}" ]; do
@@ -1426,8 +1629,7 @@ player_pause_step() {
 # e4) resume via the play/pause button: state=Playing and the position moves.
 player_resume_step() {
   local end playing=0 p0 p1
-  show_player_controls || true
-  tap_node "tag:player_playpause" || { record "e4) player resume" FAIL "player_playpause not found"; return 1; }
+  player_tap player_playpause || { record "e4) player resume" FAIL "player_playpause not found after reveal taps"; return 1; }
   end=$((SECONDS + 15))
   while [ "${SECONDS}" -lt "${end}" ]; do
     if [ "$(last_player_state http)" = "Playing" ]; then playing=1; break; fi
@@ -1453,9 +1655,8 @@ player_resume_step() {
 # e5) +10 s: the logged position jumps forward by >= 8 s after player_fwd.
 player_seek_step() {
   local end p0 p1=""
-  show_player_controls || true
   p0="$(last_player_pos http)"
-  tap_node "tag:player_fwd" || { record "e5) player seek +10s" FAIL "player_fwd not found"; return 1; }
+  player_tap player_fwd || { record "e5) player seek +10s" FAIL "player_fwd not found after reveal taps"; return 1; }
   end=$((SECONDS + 15))
   while [ "${SECONDS}" -lt "${end}" ]; do
     p1="$(last_player_pos http)"
@@ -1468,39 +1669,42 @@ player_seek_step() {
   record "e5) player seek +10s" FAIL "position did not jump >= 8s after player_fwd (${p0} -> ${p1}ms)"
 }
 
-# e6) 05e: the compact bottom bar (rew/playpause/fwd/seek/fullscreen) is shown
-#     in the LOWER half of the screen; nothing covers the picture's centre.
+# e6) 05e: the compact bottom bar (seek row above rew/playpause/fwd/
+#     audio/fullscreen) is at the BOTTOM: play/pause centre below 70% of the
+#     screen height, seek bar above the buttons and clear of the close button
+#     (dump bounds; run8b had the whole bar at the top, over close/title).
+#     The screenshot is taken right after the reveal.
 player_controls_shot() {
-  local pp_y size h
-  show_player_controls || { shot 05e-player-controls; record "e6) player controls" FAIL "controls not shown for 05e"; return 1; }
+  if ! reveal_player_controls; then
+    shot 05e-player-controls
+    record "e6) player controls" FAIL "controls not shown for 05e after reveal taps"
+    return 1
+  fi
   shot 05e-player-controls
-  pp_y="$(find_node "tag:player_playpause" | awk '{print $2}')"
-  size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
-  h="${size#*x}"
-  if [ -n "${pp_y}" ] && [ -n "${h}" ] && [ "${pp_y}" -gt "$((h / 2))" ] \
-    && find_node "tag:player_seek" > /dev/null && find_node "tag:player_close" > /dev/null \
-    && find_node "tag:player_title" > /dev/null; then
-    record "e6) player controls" PASS "bottom bar at y=${pp_y} of ${h}px (rew/playpause/fwd/seek/fullscreen), slim top row with close+title"
+  if player_geometry && find_node "tag:player_title" > /dev/null \
+    && find_node "tag:player_rew" > /dev/null && find_node "tag:player_fwd" > /dev/null \
+    && find_node "tag:player_fullscreen" > /dev/null; then
+    record "e6) player controls" PASS "bottom bar: ${GEOM_MSG}; slim top row with close+title"
   else
-    record "e6) player controls" FAIL "bottom bar incomplete or not at the bottom (playpause y=${pp_y:-none} of ${h:-?}px)"
+    record "e6) player controls" FAIL "${GEOM_MSG}; rew=$(find_node tag:player_rew > /dev/null && echo 1 || echo 0) fwd=$(find_node tag:player_fwd > /dev/null && echo 1 || echo 0) fullscreen=$(find_node tag:player_fullscreen > /dev/null && echo 1 || echo 0) title=$(find_node tag:player_title > /dev/null && echo 1 || echo 0)"
   fi
 }
 
 # e7) fullscreen toggle: the activity rotates to landscape (sensorLandscape),
 #     the player survives and the controls are shown -> 05f; then back.
 player_fullscreen_step() {
-  local rot ok=0
-  show_player_controls || true
-  if ! tap_node "tag:player_fullscreen"; then
+  local rot ok=0 geom=0
+  if ! player_tap player_fullscreen; then
     shot 05f-player-landscape-controls
-    record "e7) player fullscreen" FAIL "player_fullscreen not found"
+    record "e7) player fullscreen" FAIL "player_fullscreen not found after reveal taps"
     return 1
   fi
   sleep 5 # activity recreation into sensorLandscape
   dismiss_system_dialogs
   rot="$(ash dumpsys window displays | grep -oE 'mCurrentRotation=[^ ]+' | head -n 1 | tr -d '\r')"
   log "after fullscreen tap: ${rot}"
-  show_player_controls || true
+  # The rotation recreated the overlay: reveal again, shoot right away.
+  reveal_player_controls && player_geometry && geom=1
   shot 05f-player-landscape-controls
   if player_expanded; then
     if [ "${NATURAL_LANDSCAPE}" -eq 1 ]; then
@@ -1510,14 +1714,15 @@ player_fullscreen_step() {
       printf '%s' "${rot}" | grep -qE 'ROTATION_90|ROTATION_270' && ok=1
     fi
   fi
-  if [ "${ok}" -eq 1 ]; then
-    record "e7) player fullscreen" PASS "fullscreen toggle -> landscape (${rot}), controls visible over the video"
+  if [ "${ok}" -eq 1 ] && [ "${geom}" -eq 1 ]; then
+    record "e7) player fullscreen" PASS "fullscreen toggle -> landscape (${rot}), bottom bar: ${GEOM_MSG}"
+  elif [ "${ok}" -eq 1 ]; then
+    record "e7) player fullscreen" FAIL "landscape (${rot}) but controls not at the bottom / not shown: ${GEOM_MSG}"
   else
     record "e7) player fullscreen" FAIL "after the fullscreen toggle: expanded=$(player_expanded && echo 1 || echo 0), ${rot}"
   fi
   # Toggle back (unspecified -> the natural orientation locked by the harness).
-  show_player_controls || true
-  tap_node "tag:player_fullscreen" || true
+  player_tap player_fullscreen || true
   sleep 4
   dismiss_system_dialogs
 }
@@ -1543,6 +1748,9 @@ step_back_close() {
     record "e8) back closes player" PASS "system Back closed the expanded player (overlay gone)"
   fi
   close_player || true
+  # The player was started from Details -> Files (phone: full-screen details,
+  # maybe a file selection): back to the plain torrent list before g)/f).
+  to_torrent_list || log "e8: torrent list not reached after closing the player"
 }
 
 step_e() {
@@ -1582,6 +1790,7 @@ step_e() {
     set_orientation landscape
     dismiss_system_dialogs
     sleep 2
+    reveal_player_controls || true
     shot 05c-player-landscape
     if ui_has "${PLAYER_Q}"; then
       record "e1) player landscape" PASS "expanded player survived rotation to landscape"
@@ -1592,8 +1801,7 @@ step_e() {
     dismiss_system_dialogs
     sleep 2
     # e2) close via the player's close button -> back to the Downloads list.
-    show_player_controls || true
-    tap_node "tag:player_close" || true
+    player_tap player_close || true
     sleep 2
   fi
   ensure_list_clear "e2) close player" || true
@@ -1603,6 +1811,8 @@ step_e() {
   else
     record "e8) back closes player" FAIL "skipped: the player could not be opened in e)"
   fi
+  close_player > /dev/null 2>&1 || true
+  to_torrent_list || true
 }
 step_e
 
@@ -1613,12 +1823,13 @@ step_e
 step_g() {
   local st before
   ensure_app "g) stop" || { record "g) stop" FAIL "skipped: app not healthy"; shot 07-stopped; return 1; }
-  if ! { close_player && to_torrent_list; }; then
+  close_player > /dev/null 2>&1 || true
+  if ! to_torrent_list; then
     shot 07-stopped
-    record "g) stop" FAIL "Downloads list not visible before the step (player shown: $(player_expanded && echo expanded || echo no))"
+    record "g) stop" FAIL "torrent list (row + pause_button + global_toggle_fab, no action mode/dialog) not visible before the step; nothing tapped (player shown: $(player_expanded && echo expanded || echo no); texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
     return 1
   fi
-  if ui_has "${START_Q}"; then
+  if find_node "${START_Q}" > /dev/null; then
     record "g) stop" FAIL "torrent was already stopped before the step (Start shown)"
     shot 07-stopped
     tap_node "${START_Q}" || true
@@ -1672,12 +1883,14 @@ landscape_shot() {
 SETTINGS_Q='id:settings_menu || text:Settings && in:search_bar'
 check_settings_reachable() {
   close_player > /dev/null 2>&1 || true
+  # A pending (e.g. Delete) dialog is cancelled first, never confirmed.
+  dump_ui_hard > /dev/null && cancel_dialog_fresh > /dev/null 2>&1 || true
   if ! to_torrent_list; then
     shot 09-settings
-    record "f) settings" FAIL "Downloads torrent list not visible, Settings gear not reachable"
+    record "f) settings" FAIL "torrent list not visible (row + pause_button + global_toggle_fab), Settings gear not tapped; texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160)"
     return 1
   fi
-  if ! tap_node "${SETTINGS_Q}"; then
+  if ! tap_node_fresh "${SETTINGS_Q}"; then
     shot 09-settings
     record "f) settings" FAIL "Settings gear (id:settings_menu) not found in the Downloads top bar"
     return 1
@@ -1689,7 +1902,6 @@ check_settings_reachable() {
   else
     record "f) settings" FAIL "tapped the Settings gear, settings screen not confirmed (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
   fi
-  ash input keyevent KEYCODE_BACK; sleep 2
   to_torrent_list > /dev/null 2>&1 || true
 }
 
@@ -1699,10 +1911,10 @@ check_storage_settings() {
   close_player > /dev/null 2>&1 || true
   if ! to_torrent_list; then
     shot 09-storage-settings
-    record "f2) storage settings" FAIL "Downloads torrent list not visible, Settings gear not reachable"
+    record "f2) storage settings" FAIL "torrent list not visible (row + pause_button + global_toggle_fab), Settings gear not tapped; texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160)"
     return 1
   fi
-  if ! tap_node "${SETTINGS_Q}"; then
+  if ! tap_node_fresh "${SETTINGS_Q}"; then
     shot 09-storage-settings
     record "f2) storage settings" FAIL "Settings gear (id:settings_menu) not found in the Downloads top bar"
     return 1
@@ -1711,7 +1923,6 @@ check_storage_settings() {
   if ! tap_node "text:Storage"; then
     shot 09-storage-settings
     record "f2) storage settings" FAIL "no 'Storage' entry on the Settings screen (texts: $(text_lines | head -n 10 | tr '\n' ';' | cut -c1-160))"
-    ash input keyevent KEYCODE_BACK; sleep 2
     to_torrent_list > /dev/null 2>&1 || true
     return 1
   fi
@@ -1737,9 +1948,7 @@ check_storage_settings() {
   else
     record "f2) storage settings" FAIL "storage rows ok=${rows_ok}, chooser ok=${chooser_ok} (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-200))"
   fi
-  ash input keyevent KEYCODE_BACK; sleep 1 # close the chooser dialog
-  ash input keyevent KEYCODE_BACK; sleep 2 # Storage -> Settings main
-  ash input keyevent KEYCODE_BACK; sleep 2 # Settings -> torrent list
+  # Chooser dialog -> Cancel, Storage/Settings -> list (verified dumps).
   to_torrent_list > /dev/null 2>&1 || true
 }
 

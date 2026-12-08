@@ -135,6 +135,18 @@ public class NavBarFragment extends Fragment {
             return;
         }
         navController.popBackStack(NavGraph.findStartDestination(navController.getGraph()).getId(), false);
+        // The torrent details on a phone are the list's sliding detail pane
+        // (same destination), so popping the back stack alone leaves them
+        // open; also close them and end a list selection.
+        var navHostFragment = getChildFragmentManager().findFragmentById(R.id.nav_bar_host_fragment);
+        if (navHostFragment != null) {
+            for (var f : navHostFragment.getChildFragmentManager().getFragments()) {
+                if (f instanceof org.proninyaroslav.libretorrent.ui.home.HomeFragment home
+                        && home.isAdded() && home.getView() != null) {
+                    home.returnToList();
+                }
+            }
+        }
     }
 
     @Override

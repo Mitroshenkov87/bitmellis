@@ -19,6 +19,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -211,58 +220,95 @@ fun PlayerOverlay() {
             onRelease = { PlayerController.detachVideo(it) }
         )
 
-        // Small unobtrusive buffering spinner, out of the picture's centre.
+        // Small unobtrusive buffering spinner: top-end corner, below the top
+        // row (and below the status bar / cutout area), clear of the title.
         if (PlayerController.isBuffering) {
-            CircularProgressIndicator(
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .windowInsetsPadding(topInsets())
                     .padding(top = 56.dp, end = 16.dp)
-                    .size(24.dp)
-                    .testTag("player_buffering"),
-                strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-
-        // Seek feedback: a small time label near the (hidden or shown) bar.
-        val hint = state.dragPosition?.let { formatTime(it.toLong()) } ?: state.seekHint
-        if (hint != null) {
-            Surface(
-                color = Color.Black.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 108.dp)
             ) {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .testTag("player_buffering"),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
 
         if (state.controlsVisible) {
-            PlayerTopBar()
-            PlayerBottomBar(state)
+            PlayerTopBar(modifier = Modifier.align(Alignment.TopCenter))
+        }
+
+        // Bottom stack: the seek feedback label sits just above the real
+        // bottom bar (or just above the inset area while the bar is hidden).
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        ) {
+            val hint = state.dragPosition?.let { formatTime(it.toLong()) } ?: state.seekHint
+            if (hint != null) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.6f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                ) {
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            if (state.controlsVisible) {
+                PlayerBottomBar(state)
+            } else if (hint != null) {
+                Spacer(modifier = Modifier.windowInsetsPadding(bottomInsets()).height(16.dp))
+            }
         }
     }
 }
 
+/**
+ * The overlay is immersive (system bars hidden), so the "current" bar insets
+ * are zero; the IgnoringVisibility variants keep the controls clear of the
+ * status bar / gesture-navigation area anyway (a swipe there reveals the
+ * transient bars), and the cutout is honoured in every orientation.
+ */
+@Composable
+private fun topInsets(): WindowInsets =
+    WindowInsets.statusBarsIgnoringVisibility
+        .union(WindowInsets.displayCutout)
+        .union(WindowInsets.safeDrawing)
+        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+
+@Composable
+private fun bottomInsets(): WindowInsets =
+    WindowInsets.navigationBarsIgnoringVisibility
+        .union(WindowInsets.displayCutout)
+        .union(WindowInsets.safeDrawing)
+        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+
 /** Slim top row over a subtle top gradient: close button + file title. */
 @Composable
-private fun PlayerTopBar() {
+private fun PlayerTopBar(modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
             .background(
                 Brush.verticalGradient(
                     listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent)
                 )
             )
+            .windowInsetsPadding(topInsets())
+            .height(48.dp)
     ) {
         IconButton(
             onClick = { PlayerController.stop() },
@@ -295,15 +341,16 @@ private fun PlayerTopBar() {
  * below. Nothing is placed over the centre of the picture.
  */
 @Composable
-private fun PlayerBottomBar(state: PlayerControlsState) {
+private fun PlayerBottomBar(state: PlayerControlsState, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
                     listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
                 )
             )
+            .windowInsetsPadding(bottomInsets())
             .padding(horizontal = 8.dp)
     ) {
         SeekRow(state)

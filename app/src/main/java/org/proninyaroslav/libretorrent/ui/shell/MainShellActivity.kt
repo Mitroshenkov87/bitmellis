@@ -321,11 +321,11 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     private fun currentTab(): ShellTab = tabState?.value ?: ShellTab.SITE
 
     private fun selectShellTab(tab: ShellTab) {
-        // Re-selecting Downloads while Settings / RSS is open returns to the
-        // torrent list (the usual "tap the current tab to go to its top").
-        if (tab == ShellTab.DOWNLOADS && currentTab() == ShellTab.DOWNLOADS &&
-            !innerDestIsHome.value
-        ) {
+        // Re-selecting Downloads while Settings / RSS / torrent details (the
+        // phone's sliding detail pane, same inner destination) or a list
+        // selection is open returns to the torrent list (the usual "tap the
+        // current tab to go to its top").
+        if (tab == ShellTab.DOWNLOADS && currentTab() == ShellTab.DOWNLOADS) {
             findCurrentNavBarFragment()?.popToStart()
         }
         tabState?.value = tab

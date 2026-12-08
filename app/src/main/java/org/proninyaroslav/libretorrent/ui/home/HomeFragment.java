@@ -1427,6 +1427,33 @@ public class HomeFragment extends AbstractListDetailFragment {
         binding.searchBar.collapse(binding.contextualAppBarContainer, binding.appBarLayout);
     }
 
+    /**
+     * Shell "re-select Downloads": back to the plain torrent list. Ends a list
+     * selection and, where the details are a sliding pane over the list
+     * (phone), replaces them with the blank pane (destroys the details and
+     * any Files selection/action mode) and closes the pane. Two-pane layouts
+     * keep their details.
+     */
+    public void returnToList() {
+        if (!isAdded() || binding == null) {
+            return;
+        }
+        finishContextualMode();
+        var slidingPaneLayout = getSlidingPaneLayout();
+        if (!slidingPaneLayout.isSlideable() || !slidingPaneLayout.isOpen()) {
+            return;
+        }
+        var navController = getDetailPaneNavHostFragment().getNavController();
+        var dest = navController.getCurrentDestination();
+        if (dest == null || dest.getId() != R.id.blankFragment) {
+            if (getDetailPaneNavHostFragment().getChildFragmentManager().getBackStackEntryCount() > 0) {
+                navController.popBackStack();
+            }
+            navController.navigate(BlankFragmentDirections.actionOpenBlank());
+        }
+        slidingPaneLayout.close();
+    }
+
     private void finishContextualMode() {
         selectionTracker.clearSelection();
         if (searchSelectionTracker != null) {
