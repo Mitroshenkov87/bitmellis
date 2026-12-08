@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -324,9 +325,14 @@ private fun SeekRow(state: PlayerControlsState) {
             color = Color.White,
             modifier = Modifier.padding(start = 8.dp)
         )
+        val seekValue = (state.dragPosition ?: PlayerController.positionMs.toFloat())
+            .coerceIn(0f, maxOf(duration.toFloat(), 1f))
+        val seekRange = 0f..maxOf(duration.toFloat(), 1f)
+        val sliderState = remember(seekValue, seekRange) {
+            SliderState(value = seekValue, steps = 0, trackRange = seekRange)
+        }
         Slider(
-            value = (state.dragPosition ?: PlayerController.positionMs.toFloat())
-                .coerceIn(0f, maxOf(duration.toFloat(), 1f)),
+            state = sliderState,
             onValueChange = {
                 state.dragPosition = it
                 state.poke()
@@ -336,7 +342,6 @@ private fun SeekRow(state: PlayerControlsState) {
                 state.dragPosition = null
                 state.poke()
             },
-            valueRange = 0f..maxOf(duration.toFloat(), 1f),
             enabled = duration > 0,
             modifier = Modifier
                 .weight(1f)
@@ -344,7 +349,7 @@ private fun SeekRow(state: PlayerControlsState) {
                 .height(48.dp)
                 .testTag("player_seek")
                 .semantics { contentDescription = seekDesc },
-            track = { sliderState ->
+            track = { sliderState: SliderState ->
                 val activeColor = MaterialTheme.colorScheme.primary
                 val buffered = PlayerController.bufferedFraction
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -354,7 +359,7 @@ private fun SeekRow(state: PlayerControlsState) {
                             .height(3.dp)
                             .clip(RoundedCornerShape(2.dp))
                     ) {
-                        val range = sliderState.valueRange
+                        val range = seekRange
                         val span = (range.endInclusive - range.start).takeIf { it > 0f } ?: 1f
                         // Inactive track.
                         drawRect(Color.White.copy(alpha = 0.24f))
@@ -366,7 +371,7 @@ private fun SeekRow(state: PlayerControlsState) {
                             )
                         }
                         // Played range.
-                        val active = ((sliderState.value - range.start) / span).coerceIn(0f, 1f)
+                        val active = ((seekValue - range.start) / span).coerceIn(0f, 1f)
                         drawRect(activeColor, size = Size(size.width * active, size.height))
                     }
                 }
