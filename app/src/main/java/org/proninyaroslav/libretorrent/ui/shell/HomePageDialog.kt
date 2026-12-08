@@ -51,6 +51,9 @@ fun HomePageDialog(
     var url by remember { mutableStateOf(initialUrl) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .exposeTestTags()
+            .testTag(if (firstRun) "home_page_dialog_first_run" else "home_page_dialog"),
         title = {
             Text(
                 stringResource(
@@ -95,7 +98,10 @@ fun HomePageDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag(if (firstRun) "home_page_skip" else "home_page_cancel")
+            ) {
                 Text(
                     stringResource(
                         if (firstRun) R.string.shell_home_page_skip else R.string.cancel

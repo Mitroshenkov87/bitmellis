@@ -28,6 +28,17 @@ object ShellPreferences {
      * The user-configured home page URL. Empty means the built-in start page
      * ([BrowserStore.START_PAGE_URL]).
      */
+    /**
+     * Starts loading the preferences file on SharedPreferences' own background
+     * thread (getSharedPreferences only kicks off the load), so the shell's
+     * first reads on the main thread (BrowserStore.homeUrl at startup) don't
+     * block on disk. Call from Application.onCreate.
+     */
+    @JvmStatic
+    fun preload(context: Context) {
+        prefs(context)
+    }
+
     fun homePage(context: Context): String =
         prefs(context).getString(KEY_HOME_PAGE, "").orEmpty()
 

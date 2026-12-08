@@ -26,10 +26,14 @@
 # launch failed, the app crashed during the run, or a FATAL crash of the app
 # is in logcat.
 #
-# UI selectors follow SPEC.md "Test hooks". Compose test tags are only
-# visible to uiautomator as resource-ids when the app enables
-# testTagsAsResourceId, so every tag query also has a text/content-desc
-# fallback.
+# UI selectors follow SPEC.md "Test hooks". The app enables
+# testTagsAsResourceId on every Compose root/dialog, so Compose test tags are
+# visible to uiautomator as bare resource-ids (tag:<name>); navigation queries
+# keep a text fallback.
+#
+# System "isn't responding"/"has stopped" dialogs of OTHER apps (e.g. the
+# Pixel Launcher on a cold emulator) are dismissed ("Wait"/"Close app") and
+# logged; only dialogs naming SiteTorrent count as an app crash/ANR.
 #
 # Environment overrides:
 #   PKG              application id (default: read from the APK, else com.mitroshenkov.sitetorrent)
@@ -52,14 +56,17 @@ VIDEO_RE='\.(mp4|m4v|mkv|webm|avi|mov)$'
 DEVICE_TORRENT="/sdcard/Download/big-buck-bunny.torrent"
 SITE_URL="https://example.org"
 
-# Crash dialogs: ACRA activity/dialog, its message, system crash/ANR dialog ids.
-CRASH_FOCUS_RE='ErrorReportActivity|org\.acra|CrashReportDialog|Application Error'
-CRASH_UI_RE='An app error occurred|org\.acra|:id/aerr_(close|restart|report|app_info)|(has stopped|keeps stopping)'
-# Player overlay is shown (SPEC "Test hooks"); "Play" alone is excluded because
-# Library rows use it too. The ComposeView host "<pkg>:id/player_overlay" is
-# always in the layout, so only the bare test tag counts.
-PLAYER_Q='tag:player_overlay || tag:player_close || tag:player_minimise || text:(Close player|Minimise player|Rotate screen|Back 10 seconds|Forward 10 seconds)'
-HOME_DIALOG_Q='tag:home_page_url_field || tag:home_page_save || text:(Choose a home page|Home page URL)'
+APP_LABEL="${APP_LABEL:-SiteTorrent}"
+# Crash dialogs: ACRA activity/dialog and its message. System crash/ANR
+# dialogs (android:id/aerr_*) are checked separately: they count only when the
+# title (android:id/alertTitle) names ${APP_LABEL}.
+CRASH_FOCUS_RE='ErrorReportActivity|org\.acra|CrashReportDialog'
+CRASH_UI_RE='An app error occurred|org\.acra'
+# Player overlay is shown: only the bare Compose test tag counts (the
+# ComposeView host "<pkg>:id/player_overlay" is always in the layout).
+PLAYER_Q='tag:player_overlay'
+HOME_DIALOG_Q='tag:home_page_dialog_first_run || tag:home_page_skip || tag:home_page_url_field || text:(Choose a home page|Home page URL)'
+HOME_SKIP_Q='tag:home_page_skip || text:Skip || tag:home_page_cancel || text:Cancel'
 
 mkdir -p "${OUT}"
 OUT="$(cd "${OUT}" && pwd)"
@@ -252,6 +259,26 @@ def main():
         if hit is None:
             sys.exit(1)
         print(hit[0], hit[1])
+    elif cmd == "idtexts" and root is not None:
+        # idtexts <xml> <id> [<id> ...] -> "<id>=<text>" for matching nodes
+        for n in root.iter("node"):
+            rid = n.get("resource-id", "")
+            for name in sys.argv[3:]:
+                if id_match(rid, name):
+                    v = (n.get("text") or n.get("content-desc") or "").strip()
+                    if v:
+                        print(name + "=" + v)
+    elif cmd == "aerr" and root is not None:
+        # System crash/ANR dialog: prints its title, exit 1 if none.
+        if not any(id_match(n.get("resource-id", ""), "aerr_close")
+                   or id_match(n.get("resource-id", ""), "aerr_wait")
+                   for n in root.iter("node")):
+            sys.exit(1)
+        title = ""
+        for n in root.iter("node"):
+            if id_match(n.get("resource-id", ""), "alertTitle"):
+                title = (n.get("text") or "").strip()
+        print(title or "(untitled)")
     elif cmd == "texts" and root is not None:
         for n in root.iter("node"):
             for k in ("text", "content-desc"):
@@ -266,6 +293,10 @@ PY
 # find_node <query> -> "x y" in the last dump.
 find_node() { python3 -I "${UI_PY}" find "${UI_XML}" "$1"; }
 text_lines() { python3 -I "${UI_PY}" texts "${UI_XML}"; }
+# id_texts <id>...: "<id>=<text>" lines from the last dump.
+id_texts() { python3 -I "${UI_PY}" idtexts "${UI_XML}" "$@"; }
+# aerr_title: title of a system crash/ANR dialog in the last dump (exit 1 if none).
+aerr_title() { python3 -I "${UI_PY}" aerr "${UI_XML}"; }
 
 # ui_has <query>: true if the current screen has a matching node (fresh dump).
 ui_has() { dump_ui && find_node "$1" > /dev/null; }
@@ -298,20 +329,45 @@ wait_for() {
   return 1
 }
 
-# Dismiss permission/ANR/first-run system dialogs (never the crash dialog).
+FOREIGN_DIALOGS=0
+# Dismiss permission dialogs and crash/ANR dialogs of OTHER apps. A crash/ANR
+# dialog naming ${APP_LABEL} is left on screen for health_problem to record.
 dismiss_system_dialogs() {
-  local q='id:permission_allow_button || id:permission_allow_foreground_only_button || id:aerr_wait || text:(Allow|While using the app|Got it|Not now|No thanks|Wait)'
-  if dump_ui && find_node "${q}" > /dev/null; then
-    tap_node "${q}" && log "dismissed a system dialog"
-  fi
+  local q='id:permission_allow_button || id:permission_allow_foreground_only_button || text:(Allow|While using the app|Got it|Not now|No thanks)'
+  local title i
+  for i in 1 2 3; do
+    dump_ui || return 0
+    if title="$(aerr_title)"; then
+      if printf '%s' "${title}" | grep -qi "${APP_LABEL}"; then
+        return 0
+      fi
+      FOREIGN_DIALOGS=$((FOREIGN_DIALOGS + 1))
+      log "foreign system dialog: '${title}' (not ${APP_LABEL}) -> dismissing"
+      tap_node "id:aerr_wait" || tap_node "id:aerr_close" || ash input keyevent KEYCODE_BACK
+      sleep 2
+      continue
+    fi
+    if find_node "${q}" > /dev/null; then
+      tap_node "${q}" && log "dismissed a permission dialog"
+      sleep 1
+      continue
+    fi
+    return 0
+  done
 }
 
-# First-run "Choose a home page" dialog -> Skip (Cancel on later runs).
+# First-run "Choose a home page" dialog -> Skip (Cancel for the settings flavour).
 dismiss_home_dialog() {
+  dismiss_system_dialogs
   if ui_has "${HOME_DIALOG_Q}"; then
-    if tap_node "text:Skip" || tap_node "text:Cancel"; then
-      log "home page dialog dismissed"
+    if tap_node "${HOME_SKIP_Q}"; then
       sleep 2
+      if ui_has "${HOME_DIALOG_Q}"; then
+        log "home page dialog still shown after Skip; pressing Back"
+        ash input keyevent KEYCODE_BACK; sleep 2
+      else
+        log "home page dialog dismissed"
+      fi
       return 0
     fi
     ash input keyevent KEYCODE_BACK
@@ -334,8 +390,14 @@ health_problem() {
   focus="$(focus_info)"
   dump_ui || true
   n="$(crash_count)"
+  local title=""
+  title="$(aerr_title 2>/dev/null)" || title=""
   if printf '%s' "${focus}" | grep -Eq "${CRASH_FOCUS_RE}"; then
     echo "crash:crash dialog in focus (${focus:0:160})"
+  elif [ -n "${title}" ] && printf '%s' "${title}" | grep -qi "${APP_LABEL}"; then
+    echo "crash:system dialog '${title}'"
+  elif [ -n "${title}" ]; then
+    echo "focus:foreign system dialog '${title}'"
   elif grep -Eq "${CRASH_UI_RE}" "${UI_XML}" 2>/dev/null; then
     echo "crash:crash dialog on screen ($(grep -Eo "${CRASH_UI_RE}" "${UI_XML}" | head -n 1))"
   elif [ "${n:-0}" -gt "${CRASH_SEEN}" ]; then
@@ -449,10 +511,12 @@ finish() {
     FATAL_SEEN=1
     record "crash scan" FAIL "FATAL crash of ${PKG} in logcat ($(grep -c "Process: ${PKG}, PID" "${crashes}") in crash buffer; see crashes-${PROFILE}.txt): $(last_crash_line)"
   elif grep -hq "ANR in ${PKG}" "${full}" 2>/dev/null; then
-    record "crash scan" WARN "ANR of ${PKG} in logcat"
+    record "crash scan" FAIL "ANR of ${PKG} in logcat: $(grep -h -A3 "ANR in ${PKG}" "${full}" | grep -m1 -E 'Reason|Input dispatching' | cut -c1-200)"
   else
     record "crash scan" PASS "no FATAL exception for ${PKG}"
   fi
+  grep -h "SiteTorrentIntent" "${full}" > "${OUT}/intent-trace-${PROFILE}.txt" 2>/dev/null || true
+  [ "${FOREIGN_DIALOGS}" -gt 0 ] && log "dismissed ${FOREIGN_DIALOGS} crash/ANR dialog(s) of other apps"
   gzip -f -9 "${full}" || true
   pid="$(app_pid)"
   log "app pid at end: ${pid:-none}; focus: $(focus_info)"
@@ -563,7 +627,8 @@ step_a() {
 
   # First-run home page dialog -> Skip.
   if wait_for "${HOME_DIALOG_Q}" 30; then
-    if tap_node "text:Skip"; then
+    dismiss_system_dialogs
+    if tap_node "${HOME_SKIP_Q}"; then
       sleep 3
       if ui_has "${HOME_DIALOG_Q}"; then
         record "a3) home page dialog" FAIL "tapped Skip but dialog still shown"
@@ -585,6 +650,7 @@ step_a() {
   dismiss_home_dialog || true
   shot 01d-shell-landscape
   set_orientation natural
+  dismiss_system_dialogs
   if ui_has "tag:shell_nav_site || text:Site" && ui_has "tag:shell_nav_library || text:Library"; then
     record "a4) shell" PASS "Site/Downloads/Library navigation visible (portrait + landscape shots)"
   else
@@ -695,22 +761,70 @@ PY
 }
 
 ADD_Q='id:add_button || text:Add'
+ROW_Q="id:name && contains:${TORRENT_NAME_RE}"
+
+# Logcat lines of the app's torrent-intent route (Log tag SiteTorrentIntent).
+intent_trace() {
+  a logcat -d -s SiteTorrentIntent:I | tr -d '\r' | grep -v '^-----' | tail -n "${1:-6}" \
+    | sed -E 's/^.*SiteTorrentIntent: *//' | tr '\n' ';' | cut -c1-400
+}
+
+# content:// URI of the pushed .torrent via MediaStore (no app provider
+# needed): scan the file, then look up its row id. Prints the URI or nothing.
+media_store_uri() {
+  local id
+  ash am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d "file://${DEVICE_TORRENT}" > /dev/null || true
+  sleep 3
+  id="$(ash content query --uri content://media/external/file --projection _id \
+          --where "\"_data='/storage/emulated/0/Download/${DEVICE_TORRENT##*/}'\"" \
+        | tr -d '\r' | grep -oE '_id=[0-9]+' | head -n 1 | cut -d= -f2)"
+  [ -n "${id}" ] && echo "content://media/external/file/${id}"
+}
 
 # open_add_screen <uri> [mime]: VIEW intent targeted at MainShellActivity
-# (SPEC "Test hooks"), so the add flow runs inside the shell.
+# (SPEC "Test hooks"), so the add flow runs inside the shell. Works both as a
+# cold start and as onNewIntent of the running shell.
 open_add_screen() {
-  local args=(-W -a android.intent.action.VIEW -d "'$1'")
+  local args=(-W -a android.intent.action.VIEW -d "'$1'" --grant-read-uri-permission)
   [ -n "${2:-}" ] && args+=(-t "$2")
+  dismiss_home_dialog || true
+  log "VIEW ${1:0:100} ${2:-}"
   ash am start "${args[@]}" -n "${PKG}/${SHELL_ACTIVITY}" >> "${LOG}"
-  wait_for "${ADD_Q}" 45
+  if wait_for "${ADD_Q}" 45; then
+    log "intent trace: $(intent_trace)"
+    return 0
+  fi
+  log "add screen not reached; intent trace: $(intent_trace)"
+  # Leave a half-open add screen / error dialog before the next attempt.
+  ash input keyevent KEYCODE_BACK; sleep 1
+  return 1
+}
+
+# wait_row <seconds>: the torrent row (id:name) is listed in shell Downloads.
+wait_row() {
+  local end=$((SECONDS + $1))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    ui_has "${ROW_Q}" && return 0
+    dismiss_system_dialogs
+    ui_has "tag:shell_nav_downloads || text:Downloads" && go_section Downloads > /dev/null 2>&1
+    sleep 3
+  done
+  return 1
 }
 
 step_c() {
-  local how="" focus
+  local how="" focus curi
   ensure_app "c) add torrent" || { record "c) add torrent" FAIL "skipped: app not healthy"; return 1; }
+  # Storage access for file:// and MediaStore URIs (API 30+: all-files access).
+  ash appops set "${PKG}" MANAGE_EXTERNAL_STORAGE allow || true
+  ash pm grant "${PKG}" android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
   fetch_torrent
   if [ -s "${TORRENT_LOCAL}" ] && open_add_screen "file://${DEVICE_TORRENT}" application/x-bittorrent; then
     how="file:// intent"
+  elif [ -s "${TORRENT_LOCAL}" ] && curi="$(media_store_uri)" && [ -n "${curi}" ] \
+       && open_add_screen "${curi}" application/x-bittorrent; then
+    how="content:// (MediaStore) intent"
   elif open_add_screen "${TORRENT_URL}" application/x-bittorrent; then
     how="https .torrent intent"
   elif [ -n "${MAGNET}" ] && open_add_screen "${MAGNET}"; then
@@ -718,7 +832,7 @@ step_c() {
   else
     shot 03-added
     if crashed_now; then ensure_app "c) add torrent (add screen)"; fi
-    record "c) add torrent" FAIL "add-torrent screen with 'Add' not reached"
+    record "c) add torrent" FAIL "add-torrent screen with 'Add' not reached (file://, content://, https, magnet); trace: $(intent_trace 10)"
     return 1
   fi
   focus="$(focus_info)"
@@ -726,7 +840,7 @@ step_c() {
   if printf '%s' "${focus}" | grep -q "mFocusedApp=.*${PKG}/${SHELL_ACTIVITY}"; then
     record "c1) add screen in shell" PASS "add-torrent screen hosted by MainShellActivity (${how})"
   else
-    record "c1) add screen in shell" WARN "add-torrent screen not in MainShellActivity: ${focus:0:200}"
+    record "c1) add screen in shell" FAIL "add-torrent screen not in MainShellActivity: ${focus:0:200}"
   fi
   sleep 3 # let metadata/file list settle
   shot 03-add-screen
@@ -741,12 +855,13 @@ step_c() {
   log "after Add focus: ${focus}"
   ensure_app "c) add torrent (after Add)" || true
   go_section Downloads || true
-  sleep 3
-  shot 03-added
-  if ui_has "contains:${TORRENT_NAME_RE}"; then
-    record "c) add torrent" PASS "added via ${how}; listed in shell Downloads"
+  sleep 2
+  if wait_row 30; then
+    shot 03-added
+    record "c) add torrent" PASS "added via ${how}; row '$(id_texts name | head -n 1 | cut -d= -f2- | cut -c1-60)' listed in shell Downloads"
   else
-    record "c) add torrent" FAIL "tapped Add via ${how} but torrent not listed in shell Downloads"
+    shot 03-added
+    record "c) add torrent" FAIL "tapped Add via ${how} but no '${TORRENT_NAME_RE}' row in shell Downloads"
   fi
 }
 step_c
@@ -754,41 +869,54 @@ step_c
 # ---------------------------------------------------------------------------
 # d) wait for downloaded bytes
 # ---------------------------------------------------------------------------
+# row_status: "counter=...; speed=...; peers=...; status=..." of the torrent row.
+row_status() {
+  id_texts download_counter download_upload_speed peers status | head -n 8 \
+    | sed -E 's/^download_counter=/counter=/; s/^download_upload_speed=/speed=/' | tr '\n' ';'
+}
+
+# row_progress_ok <status>: the download counter shows downloaded > 0
+# ("12.3 MB/276 MB (4%)") or a non-zero percentage.
+row_progress_ok() {
+  local counter
+  counter="$(printf '%s' "$1" | grep -oE 'counter=[^;]*' | head -n 1)"
+  printf '%s' "${counter}" | grep -Eq 'counter=([0-9]*[1-9][0-9]*([.,][0-9]+)?|0[.,][0-9]*[1-9][0-9]*)[[:space:]]*[KMGT]?i?B/' \
+    || printf '%s' "${counter}" | grep -Eq '\(([1-9][0-9]*)%\)'
+}
+
 step_d() {
-  local end=$((SECONDS + DOWNLOAD_WAIT)) kib=0 progress=""
+  local end=$((SECONDS + DOWNLOAD_WAIT)) kib=0 progress="" ui_ok=0
   ensure_app "d) downloading" || { record "d) downloading" FAIL "skipped: app not healthy"; return 1; }
-  ui_has "contains:${TORRENT_NAME_RE}" || go_section Downloads
+  ui_has "${ROW_Q}" || go_section Downloads
   while [ "${SECONDS}" -lt "${end}" ]; do
     kib="$(payload_kib)"
+    ui_ok=0
     if dump_ui; then
-      progress="$(text_lines | grep -Ei '%|peer|seed|[kmg]i?b|eta|download' | head -n 8 | tr '\n' ';')"
+      progress="$(row_status)"
+      row_progress_ok "${progress}" && ui_ok=1
     fi
-    log "payload ${kib:-0} KiB | ${progress}"
-    [ "${kib:-0}" -gt 0 ] && break
-    if printf '%s' "${progress}" | grep -Eq '(^|[^0-9.])([1-9][0-9]*(\.[0-9]+)?|0\.[0-9]*[1-9])[[:space:]]*%'; then
-      break
-    fi
+    log "payload ${kib:-0} KiB | ui_progress=${ui_ok} | ${progress}"
+    [ "${kib:-0}" -gt 0 ] && [ "${ui_ok}" -eq 1 ] && break
     dismiss_system_dialogs
+    ui_has "${ROW_Q}" || go_section Downloads > /dev/null 2>&1
     sleep 10
   done
   shot 04-downloading
   echo "${progress}" > "${OUT}/progress-${PROFILE}.txt"
-  if [ "${kib:-0}" -gt 0 ]; then
-    record "d) downloading" PASS "${kib} KiB on disk; UI: ${progress:0:200}"
-  elif printf '%s' "${progress}" | grep -Eq '[1-9][0-9]*(\.[0-9]+)?[[:space:]]*%'; then
-    record "d) downloading" PASS "progress shown in UI: ${progress:0:200}"
+  if [ "${kib:-0}" -gt 0 ] && [ "${ui_ok}" -eq 1 ]; then
+    record "d) downloading" PASS "${kib} KiB on disk; row: ${progress:0:220}"
   else
-    record "d) downloading" FAIL "no bytes after ${DOWNLOAD_WAIT}s; UI: ${progress:0:200}"
+    record "d) downloading" FAIL "after ${DOWNLOAD_WAIT}s: ${kib:-0} KiB on disk, UI progress=${ui_ok}; row: ${progress:0:220}"
   fi
 }
 step_d
 
 # ---------------------------------------------------------------------------
 # e) play while downloading
-#    1. Downloads -> torrent details -> Files -> (folder) -> long-press video
-#       -> "Play in app" (action mode overflow)
-#    2. fallback: Library section -> tap the video row (one-tap playback)
-#    PASS only if the player overlay is visible within PLAY_WAIT seconds.
+#    Downloads -> torrent details -> Files -> (folder) -> long-press video
+#    -> "Play in app" (action mode overflow; stream-server playback while the
+#    torrent is still downloading). PASS only if the player overlay test tag
+#    (player_overlay) is visible within PLAY_WAIT seconds.
 # ---------------------------------------------------------------------------
 PLAYER_OPEN=0
 PLAY_NOTE=""
@@ -797,7 +925,7 @@ play_from_details() {
   local level
   go_section Downloads || true
   sleep 2
-  if ! tap_node "id:name && contains:${TORRENT_NAME_RE} || contains:${TORRENT_NAME_RE}"; then
+  if ! tap_node "${ROW_Q} || contains:${TORRENT_NAME_RE}"; then
     PLAY_NOTE="torrent not in Downloads list"; return 1
   fi
   sleep 3
@@ -825,22 +953,6 @@ play_from_details() {
     tap_node "text:Play in app" || { PLAY_NOTE="'Play in app' action not found"; ash input keyevent KEYCODE_BACK; return 1; }
   fi
   return 0
-}
-
-play_from_library() {
-  local end=$((SECONDS + 90))
-  while [ "${SECONDS}" -lt "${end}" ]; do
-    go_section Downloads || true # re-enter Library to reload its list
-    sleep 1
-    go_section Library || { PLAY_NOTE="${PLAY_NOTE}; Library section not found"; return 1; }
-    sleep 3
-    if tap_node "contains:${VIDEO_RE}"; then
-      return 0
-    fi
-    sleep 10
-  done
-  PLAY_NOTE="${PLAY_NOTE}; no video in Library after 90s"
-  return 1
 }
 
 wait_player() {
@@ -874,18 +986,12 @@ step_e() {
     log "Library section not reachable for 05b screenshot"
   fi
   if play_from_details; then
-    how="details -> Files -> Play in app"
+    how="details -> Files -> Play in app (stream server)"
   else
-    log "details route failed: ${PLAY_NOTE}"
+    shot 05-playing
+    record "e) play" FAIL "in-app 'Play in app' stream action not reached: ${PLAY_NOTE}"
     ash input keyevent KEYCODE_BACK
-    ensure_app "e) play (library fallback)" || { record "e) play" FAIL "${PLAY_NOTE}; app not healthy"; return 1; }
-    if play_from_library; then
-      how="Library row (details route failed: ${PLAY_NOTE})"
-    else
-      shot 05-playing
-      record "e) play" FAIL "${PLAY_NOTE}"
-      return 1
-    fi
+    return 1
   fi
   if wait_player; then
     shot 05-playing
@@ -931,29 +1037,46 @@ step_f
 # ---------------------------------------------------------------------------
 # g) pause the torrent
 # ---------------------------------------------------------------------------
+PAUSE_Q="id:pause_button && text:Pause"
+RESUMED_Q="id:pause_button && text:Resume"
+
 step_g() {
+  local st
   if [ "${PLAYER_OPEN}" -eq 1 ]; then
     tap_node "tag:player_close || text:Close player" || ash input keyevent KEYCODE_BACK
     sleep 2
   fi
   ash input keyevent KEYCODE_BACK; sleep 1 # leave files action mode, if any
   ensure_app "g) pause" || { record "g) pause" FAIL "skipped: app not healthy"; shot 07-paused; return 1; }
-  if ! ui_has "text:(Pause|Resume)"; then
-    go_section Downloads || true
-    sleep 2
+  go_section Downloads || true
+  sleep 2
+  # Back out of torrent details to the list, if needed.
+  if ! ui_has "id:pause_button"; then
+    ash input keyevent KEYCODE_BACK; sleep 2
+    go_section Downloads || true; sleep 2
   fi
-  if tap_node "text:Pause && id:pause_button || text:Pause" \
-     || { tap_node "text:More options" && tap_node "text:Pause"; }; then
-    sleep 3
-    if ui_has "text:Resume" || ui_has "contains:Paused"; then
-      record "g) pause" PASS "torrent paused"
+  if ui_has "${RESUMED_Q}"; then
+    record "g) pause" FAIL "torrent was already paused before the step (Resume shown)"
+    shot 07-paused
+    return 1
+  fi
+  if tap_node "${PAUSE_Q}"; then
+    local end=$((SECONDS + 15)) ok=0
+    while [ "${SECONDS}" -lt "${end}" ]; do
+      if ui_has "${RESUMED_Q}"; then ok=1; break; fi
+      sleep 2
+    done
+    st="$(row_status)"
+    shot 07-paused
+    if [ "${ok}" -eq 1 ]; then
+      record "g) pause" PASS "Pause tapped; row button now 'Resume'; row: ${st:0:160}"
     else
-      record "g) pause" WARN "Pause tapped; paused state not confirmed"
+      record "g) pause" FAIL "Pause tapped but row did not switch to 'Resume'; row: ${st:0:160}"
     fi
   else
-    record "g) pause" FAIL "Pause control not found"
+    shot 07-paused
+    record "g) pause" FAIL "Pause control (id:pause_button, 'Pause') not found"
   fi
-  shot 07-paused
   ensure_app "g) pause (after)" || true
 }
 step_g

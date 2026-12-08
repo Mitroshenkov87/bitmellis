@@ -189,11 +189,30 @@ public class NavBarFragment extends Fragment {
             }
         });
 
+        var pending = activity.getIntent();
+        if (hasImplicitUri(pending)) {
+            Log.i(MainActivity.INTENT_TAG, "NavBarFragment.onViewCreated: pending intent action="
+                    + pending.getAction());
+        }
         handleImplicitIntent();
     }
 
+    /** True if the intent carries a URI handleImplicitIntent() would act on. */
+    public static boolean hasImplicitUri(@Nullable Intent i) {
+        return i != null && (i.getData() != null
+                || i.hasExtra(Intent.EXTRA_TEXT)
+                || i.hasExtra(Intent.EXTRA_STREAM));
+    }
+
     public void handleImplicitIntent() {
+        if (activity == null) {
+            Log.w(MainActivity.INTENT_TAG, "NavBarFragment.handleImplicitIntent: not attached");
+            return;
+        }
         var i = activity.getIntent();
+        if (i == null) {
+            return;
+        }
         Uri uri = null;
         // Implicit intent with path to torrent file, http, magnet link or RSS/Atom feed
         if (i.getData() != null) {
@@ -205,18 +224,32 @@ public class NavBarFragment extends Fragment {
             uri = (Uri) i.getExtras().get(Intent.EXTRA_STREAM);
         }
         if (uri != null) {
-            handleUri(uri, i.getType());
-            // Avoid looping
+            Log.i(MainActivity.INTENT_TAG, "NavBarFragment.handleImplicitIntent: uri="
+                    + uri.getScheme() + ":" + uri.getSchemeSpecificPart()
+                    + " type=" + i.getType());
+            // Consume first: a failure below must not make the intent loop
+            // (e.g. on every re-creation of this fragment's view).
             activity.setIntent(new Intent());
+            try {
+                handleUri(uri, i.getType());
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                Log.e(MainActivity.INTENT_TAG, "NavBarFragment: cannot open add flow for " + uri, e);
+            }
         }
     }
 
     private void handleUri(Uri uri, @Nullable String mimeType) {
         if (mimeType != null && Utils.matchFeedMimeType(mimeType)
                 || uri.getPath() != null && Utils.matchFeedFilePath(uri.getPath())) {
+            if (navController == null) {
+                Log.w(MainActivity.INTENT_TAG, "NavBarFragment: inner NavController not ready for feed " + uri);
+                return;
+            }
+            Log.i(MainActivity.INTENT_TAG, "NavBarFragment: -> add feed dialog");
             var action = FeedNavDirections.actionAddFeedDialog(uri);
             navController.navigate(action);
         } else {
+            Log.i(MainActivity.INTENT_TAG, "NavBarFragment: -> root action_add_torrent");
             var action = NavBarFragmentDirections.actionAddTorrent(uri);
             activity.getRootNavController().navigate(action);
         }

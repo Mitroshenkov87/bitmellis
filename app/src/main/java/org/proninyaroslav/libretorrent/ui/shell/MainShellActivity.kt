@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +44,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -61,6 +65,8 @@ import org.proninyaroslav.libretorrent.ui.shell.player.MiniPlayerBar
 import org.proninyaroslav.libretorrent.ui.shell.player.PlayerController
 import org.proninyaroslav.libretorrent.ui.shell.player.PlayerOverlay
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class ShellTab { SITE, DOWNLOADS, LIBRARY }
 
@@ -89,11 +95,44 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     private lateinit var contentHolder: FrameLayout
     private lateinit var navHostContainer: View
     private lateinit var sectionActions: ComposeView
+    // True while a torrent-flow intent is being handled: the first-run
+    // home-page dialog must not cover the add-torrent screen.
+    private val torrentIntentActive = mutableStateOf(false)
 
     override fun getContentViewLayout(): Int = R.layout.activity_main_shell
 
+    /**
+     * The View-based content (nav host) lives in [contentHolder], which is
+     * detached from the window until the Compose AndroidView attaches it (after
+     * onResume). FragmentManager resolves fragment containers through
+     * Activity.findViewById: a NavHostFragment restored after rotation /
+     * process death creates its view in onStart, finds no container in the
+     * window, and (being "restored") silently keeps its view unattached — the
+     * Downloads section stays empty and the add-torrent screen never shows.
+     * Fall back to the holder so the container is always found.
+     */
+    override fun <T : View?> findViewById(id: Int): T {
+        val inWindow = super.findViewById<T>(id)
+        if (inWindow != null || !::contentHolder.isInitialized) return inWindow
+        return contentHolder.findViewById<T>(id)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val launchIntent = intent
+        if (isImplicitTorrentIntent(launchIntent) && (savedInstanceState != null ||
+                    (launchIntent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)
+        ) {
+            // Re-creation (rotation, process restore) or relaunch from recents
+            // re-delivers the original launch intent; it was already consumed.
+            Log.i(INTENT_TAG, "MainShellActivity.onCreate: dropping already-consumed " +
+                    "intent action=${launchIntent.action} (restored=${savedInstanceState != null})")
+            intent = Intent(Intent.ACTION_MAIN)
+        } else if (isTorrentFlowIntent(launchIntent)) {
+            Log.i(INTENT_TAG, "MainShellActivity.onCreate: cold start with torrent intent " +
+                    "action=${launchIntent.action} data=${launchIntent.data?.scheme} type=${launchIntent.type}")
+        }
         super.onCreate(savedInstanceState)
+        if (isFinishing) return
 
         BrowserStore.actionHandler = this
         BrowserStore.ensureTab(applicationContext)
@@ -123,6 +162,8 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         // clears it with setIntent(new Intent()), so getIntent() is blank from
         // the first frame on.
         val startInDownloads = isTorrentFlowIntent(intent)
+        torrentIntentActive.value = startInDownloads ||
+                savedInstanceState?.getBoolean(KEY_TORRENT_INTENT_ACTIVE) == true
 
         shellRoot.setContent {
             SiteTorrentTheme {
@@ -141,17 +182,20 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                     contentHolder = contentHolder,
                     onPlay = ::onLibraryPlay
                 )
-                FirstRunHomePageDialog()
+                FirstRunHomePageDialog(suppressed = torrentIntentActive.value)
             }
         }
         playerOverlay.setContent {
             SiteTorrentTheme {
-                PlayerOverlay()
+                Box(modifier = Modifier.exposeTestTags()) {
+                    PlayerOverlay()
+                }
             }
         }
         sectionActions.setContent {
             SiteTorrentTheme {
                 DownloadsSectionActions(
+                    modifier = Modifier.exposeTestTags(),
                     onFeeds = { findCurrentNavBarFragment()?.navigateTo(R.id.feed_nav) },
                     onSettings = { findCurrentNavBarFragment()?.navigateTo(R.id.settings_nav) }
                 )
@@ -189,6 +233,11 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         })
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_TORRENT_INTENT_ACTIVE, torrentIntentActive.value)
+    }
+
     override fun onBackPressedIntercept(): Boolean {
         if (PlayerController.hasMedia && PlayerController.isExpanded) {
             PlayerController.minimise()
@@ -198,17 +247,29 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        // MainActivity's routing did setIntent(intent) and navigated to the
-        // add-torrent destination via NavBarFragment.handleImplicitIntent(),
-        // which then consumed the intent (setIntent(new Intent())) — so
-        // getIntent() is blank here and the decision must come from the
-        // delivered intent itself. Show the Downloads section so the flow is
-        // visible.
-        if (isTorrentFlowIntent(intent)) {
+        val torrentFlow = isTorrentFlowIntent(intent)
+        Log.i(INTENT_TAG, "MainShellActivity.onNewIntent: action=${intent.action} " +
+                "data=${intent.data?.scheme} type=${intent.type} torrentFlow=$torrentFlow")
+        if (torrentFlow) {
+            // Show the Downloads section (it hosts the add-torrent screen),
+            // get the player and the first-run dialog out of the way. Done
+            // before routing so the nav host is visible when it navigates.
+            torrentIntentActive.value = true
+            if (PlayerController.hasMedia && PlayerController.isExpanded) {
+                PlayerController.minimise()
+            }
             selectShellTab(ShellTab.DOWNLOADS)
         }
+        // MainActivity.onNewIntent: setIntent(intent) + routeImplicitIntent()
+        // -> NavBarFragment.handleImplicitIntent() -> root action_add_torrent,
+        // which consumes the intent (setIntent(new Intent())).
+        super.onNewIntent(intent)
     }
+
+    /** VIEW/SEND with a URI payload — the intents handleImplicitIntent consumes. */
+    private fun isImplicitTorrentIntent(intent: Intent?): Boolean =
+        (intent?.action == Intent.ACTION_VIEW || intent?.action == Intent.ACTION_SEND) &&
+                NavBarFragment.hasImplicitUri(intent)
 
     /**
      * True for intents that belong on the Downloads section: VIEW with a
@@ -296,17 +357,12 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     private fun handUriToTorrentFlow(uri: Uri, mimeType: String?) {
         val intent = Intent(Intent.ACTION_VIEW, uri)
         if (mimeType != null) intent.setDataAndType(uri, mimeType)
+        Log.i(INTENT_TAG, "MainShellActivity: browser hands ${uri.scheme} URI to the add flow")
         setIntent(intent)
-        val navBarFragment = findCurrentNavBarFragment()
-        if (navBarFragment == null) {
-            Log.e(TAG, "No NavBarFragment to handle $uri")
-            Toast.makeText(this, R.string.shell_add_torrent_failed, Toast.LENGTH_SHORT).show()
-            return
-        }
         try {
-            navBarFragment.handleImplicitIntent()
             // Show the Downloads section so the user sees the add-torrent flow.
             selectShellTab(ShellTab.DOWNLOADS)
+            routeImplicitIntent()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to open add-torrent flow for $uri", e)
             Toast.makeText(this, R.string.shell_add_torrent_failed, Toast.LENGTH_SHORT).show()
@@ -323,6 +379,8 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
     companion object {
         private const val TAG = "MainShellActivity"
+        private const val INTENT_TAG = MainActivity.INTENT_TAG
+        private const val KEY_TORRENT_INTENT_ACTIVE = "sitetorrent_torrent_intent_active"
     }
 }
 
@@ -341,6 +399,7 @@ private fun ShellScaffold(
     onPlay: (LibraryFile) -> Unit
 ) {
     NavigationSuiteScaffold(
+        modifier = Modifier.exposeTestTags(),
         navigationSuiteItems = {
             item(
                 selected = selected == ShellTab.SITE,
@@ -388,9 +447,13 @@ private fun ShellScaffold(
 }
 
 @Composable
-private fun DownloadsSectionActions(onFeeds: () -> Unit, onSettings: () -> Unit) {
+private fun DownloadsSectionActions(
+    modifier: Modifier = Modifier,
+    onFeeds: () -> Unit,
+    onSettings: () -> Unit
+) {
     Row(
-        modifier = Modifier.statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = modifier.statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         FilledTonalButton(onClick = onFeeds) {
@@ -422,12 +485,22 @@ private fun DownloadsSectionActions(onFeeds: () -> Unit, onSettings: () -> Unit)
  * there (it was showing the built-in start page).
  */
 @Composable
-private fun FirstRunHomePageDialog() {
+private fun FirstRunHomePageDialog(suppressed: Boolean) {
     val context = LocalContext.current
-    var visible by rememberSaveable {
-        mutableStateOf(!ShellPreferences.homePagePromptShown(context))
+    // Read the "already shown" flag off the main thread (SharedPreferences'
+    // first load is disk I/O); null until known, nothing is shown meanwhile.
+    var visible by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        if (visible == null) {
+            visible = withContext(Dispatchers.IO) {
+                !ShellPreferences.homePagePromptShown(context)
+            }
+        }
     }
-    if (!visible) return
+    // A torrent intent (cold start or onNewIntent) opens the add-torrent
+    // screen; the dialog must not cover it. It is not marked as shown, so it
+    // appears on a later normal launch.
+    if (visible != true || suppressed) return
     HomePageDialog(
         firstRun = true,
         initialUrl = ShellPreferences.homePage(context),
@@ -446,3 +519,11 @@ private fun FirstRunHomePageDialog() {
         }
     )
 }
+
+/**
+ * Exposes Compose test tags as uiautomator resource-ids (the emulator smoke
+ * test selects shell_nav_*, player_overlay, home_page_skip, ... by tag).
+ * Applied at the root of every composition / dialog window.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+internal fun Modifier.exposeTestTags(): Modifier = semantics { testTagsAsResourceId = true }

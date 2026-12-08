@@ -52,6 +52,8 @@ public class MainApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // SiteTorrent: start the async load of the shell preferences early.
+        org.proninyaroslav.libretorrent.ui.shell.ShellPreferences.preload(this);
 
         CoreConfigurationBuilder builder = new CoreConfigurationBuilder();
         builder

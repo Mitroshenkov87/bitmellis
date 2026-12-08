@@ -23,6 +23,7 @@ package org.proninyaroslav.libretorrent;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 
@@ -54,6 +55,8 @@ import org.proninyaroslav.libretorrent.ui.home.HomeViewModel;
 
 public class MainActivity extends ThemeActivity {
     private static final String TAG = MainActivity.class.getSimpleName();
+    /** Logcat tag for the torrent-intent route (shell -> MainActivity -> NavBarFragment). */
+    public static final String INTENT_TAG = "SiteTorrentIntent";
 
     private static final String KEY_PERMISSION_DENIED_DIALOG_REQUEST = TAG + "_permission_denied";
 
@@ -213,17 +216,71 @@ public class MainActivity extends ThemeActivity {
         }
 
         setIntent(intent);
+        Log.i(INTENT_TAG, "MainActivity.onNewIntent: action=" + intent.getAction()
+                + " data=" + intent.getData() + " type=" + intent.getType());
+        routeImplicitIntent();
+    }
 
+    /**
+     * Routes the current {@link #getIntent()} (magnet / .torrent / feed VIEW or
+     * SEND) to {@link NavBarFragment#handleImplicitIntent()}, which opens the
+     * add-torrent / add-feed screen and then consumes the intent.
+     * <p>
+     * The root action to the add-torrent screen belongs to the navBarFragment
+     * destination, so when another root destination is on top (an open
+     * add-torrent screen, torrent details, a dialog) the root back stack is
+     * popped to navBarFragment first; its view is then re-created and
+     * NavBarFragment.onViewCreated() handles the pending intent. Likewise, if
+     * the NavBarFragment view does not exist yet (cold start), onViewCreated()
+     * picks the intent up later.
+     */
+    public void routeImplicitIntent() {
+        if (!NavBarFragment.hasImplicitUri(getIntent())) {
+            return;
+        }
+        if (navController == null) {
+            Log.w(INTENT_TAG, "routeImplicitIntent: root NavController not ready; "
+                    + "NavBarFragment.onViewCreated will handle the intent");
+            return;
+        }
+        var dest = navController.getCurrentDestination();
+        if (dest == null || dest.getId() != R.id.navBarFragment) {
+            Log.i(INTENT_TAG, "routeImplicitIntent: root destination is "
+                    + (dest == null ? "null" : getResources().getResourceEntryName(dest.getId()))
+                    + ", popping back to navBarFragment");
+            if (!navController.popBackStack(R.id.navBarFragment, false)) {
+                Log.w(INTENT_TAG, "routeImplicitIntent: navBarFragment not in back stack");
+                return;
+            }
+            // Fragment destination on top: NavBarFragment's view is re-created
+            // by the pop -> onViewCreated -> handleImplicitIntent(), and it is
+            // not among the added fragments yet (null below). Dialog on top:
+            // NavBarFragment kept its view, so it is handled right below.
+        }
+        var navBarFragment = findRootNavBarFragment();
+        if (navBarFragment == null || navBarFragment.getView() == null) {
+            Log.i(INTENT_TAG, "routeImplicitIntent: NavBarFragment view not created yet; "
+                    + "onViewCreated will handle the intent");
+            return;
+        }
+        Log.i(INTENT_TAG, "routeImplicitIntent: -> NavBarFragment.handleImplicitIntent");
+        navBarFragment.handleImplicitIntent();
+    }
+
+    @Nullable
+    private NavBarFragment findRootNavBarFragment() {
         var navHostFragment = (NavHostFragment) getSupportFragmentManager()
                 .findFragmentById(R.id.nav_host_fragment);
-        if (navHostFragment != null) {
-            for (var fragment : navHostFragment.getChildFragmentManager().getFragments()) {
-                if (fragment instanceof NavBarFragment navBarFragment) {
-                    navBarFragment.handleImplicitIntent();
-                    break;
-                }
+        if (navHostFragment == null) {
+            Log.w(INTENT_TAG, "findRootNavBarFragment: no NavHostFragment");
+            return null;
+        }
+        for (var fragment : navHostFragment.getChildFragmentManager().getFragments()) {
+            if (fragment instanceof NavBarFragment navBarFragment) {
+                return navBarFragment;
             }
         }
+        return null;
     }
 
     @Override
