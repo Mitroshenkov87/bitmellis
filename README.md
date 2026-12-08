@@ -7,7 +7,7 @@
 
 </div>
 
-BitMellis (formerly SiteTorrent) is a fork of [LibreTorrent](https://gitlab.com/proninyaroslav/libretorrent)
+BitMellis is a fork of [LibreTorrent](https://gitlab.com/proninyaroslav/libretorrent)
 by Yaroslav Pronin. The name: "Bit" for BitTorrent, *mellis* is Latin for "of honey" —
 peers are bees making honey together. It keeps LibreTorrent's full torrent engine and adds a real
 browser (GeckoView), an in-app video player (libVLC) that can play files while they

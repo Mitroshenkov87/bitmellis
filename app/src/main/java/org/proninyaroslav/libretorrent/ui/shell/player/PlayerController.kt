@@ -17,14 +17,21 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.proninyaroslav.libretorrent.core.model.TorrentEngine
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** One selectable audio/subtitle track (libVLC TrackDescription). */
+data class PlayerTrack(val id: Int, val name: String)
 
 /**
  * App-wide libVLC player singleton (SPEC stage 3). Lives outside the
@@ -39,12 +46,15 @@ object PlayerController {
     private const val PROGRESS_INTERVAL_MS = 500L
     private const val SEEK_STEP_MS = 10_000L
     private const val LOG_POSITION_STEP_MS = 5_000L
+    // Buffered-fraction poll: every 4th progress tick = 2 s.
+    private const val BUFFERED_POLL_TICKS = 4
 
     private var libVLC: LibVLC? = null
     private var player: MediaPlayer? = null
     // Kept open for the lifetime of FD-based media (content:// playback).
     private var currentPfd: ParcelFileDescriptor? = null
     private var attachedLayout: VLCVideoLayout? = null
+    private var appContext: Context? = null
 
     var hasMedia by mutableStateOf(false); private set
     var isExpanded by mutableStateOf(false)
@@ -54,9 +64,31 @@ object PlayerController {
     var positionMs by mutableLongStateOf(0L); private set
     var durationMs by mutableLongStateOf(0L); private set
 
+    /** Selectable audio tracks (empty / size 1 -> the overlay hides the menu). */
+    var audioTracks by mutableStateOf<List<PlayerTrack>>(emptyList()); private set
+    /** Selectable subtitle tracks, including libVLC's "Disable" entry (id -1). */
+    var subtitleTracks by mutableStateOf<List<PlayerTrack>>(emptyList()); private set
+    var currentAudioTrackId by mutableIntStateOf(-1); private set
+    var currentSubtitleTrackId by mutableIntStateOf(-1); private set
+
+    /**
+     * Downloaded fraction (0..1) of the torrent file being streamed from the
+     * local stream server (piece availability of the file); null when the
+     * media is not a torrent stream (Library file, plain URL) or unknown.
+     */
+    var bufferedFraction by mutableStateOf<Float?>(null); private set
+
+    // Torrent stream identity parsed from the stream-server URL
+    // (http://host:port/stream?file=N&torrent=HASH), null when not streaming.
+    private var streamTorrentId: String? = null
+    private var streamFileIndex: Int = -1
+    private var bufferedTick = 0
+    private val bufferedPollInFlight = AtomicBoolean(false)
+    private val bufferedExecutor = Executors.newSingleThreadExecutor()
+
     /**
      * True while the expanded player asks the activity to stay in
-     * sensorLandscape (rotate button). Applied by the player overlay; reset
+     * sensorLandscape (fullscreen button). Applied by the player overlay; reset
      * when the player is minimised or closed.
      */
     var isOrientationLocked by mutableStateOf(false); private set
@@ -80,6 +112,9 @@ object PlayerController {
             }
             val length = p.length
             if (length > 0) durationMs = length
+            if (streamTorrentId != null && bufferedTick++ % BUFFERED_POLL_TICKS == 0) {
+                pollBufferedFraction()
+            }
             mainHandler.postDelayed(this, PROGRESS_INTERVAL_MS)
         }
     }
@@ -91,8 +126,13 @@ object PlayerController {
                     Log.i(TAG, "state=Playing title=$title")
                     isPlaying = true
                     isBuffering = false
+                    refreshTracks()
                 }
-                MediaPlayer.Event.Paused, MediaPlayer.Event.Stopped -> isPlaying = false
+                MediaPlayer.Event.Paused -> {
+                    Log.i(TAG, "state=Paused title=$title")
+                    isPlaying = false
+                }
+                MediaPlayer.Event.Stopped -> isPlaying = false
                 MediaPlayer.Event.Buffering -> isBuffering = event.buffering < 100f
                 MediaPlayer.Event.EndReached -> isPlaying = false
                 MediaPlayer.Event.EncounteredError -> {
@@ -103,15 +143,18 @@ object PlayerController {
                 MediaPlayer.Event.Vout -> Log.i(TAG, "vout=${event.voutCount}")
                 MediaPlayer.Event.LengthChanged ->
                     if (event.lengthChanged > 0) durationMs = event.lengthChanged
+                MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESDeleted,
+                MediaPlayer.Event.ESSelected -> refreshTracks()
             }
         }
     }
 
     /** Starts playing [uri] full-screen. Replaces any current media. */
     fun play(context: Context, uri: Uri, mediaTitle: String) {
-        val appContext = context.applicationContext
-        val mp = ensurePlayer(appContext) ?: return
-        val created = createMedia(appContext, uri)
+        val app = context.applicationContext
+        appContext = app
+        val mp = ensurePlayer(app) ?: return
+        val created = createMedia(app, uri)
         if (created == null) {
             Log.e(TAG, "Cannot create media for $uri")
             return
@@ -129,6 +172,19 @@ object PlayerController {
         positionMs = 0L
         durationMs = 0L
         loggedPositionStep = -1L
+        // Torrent stream-server URL -> remember which file of which torrent is
+        // playing so the buffered range can be polled from the engine.
+        if ((uri.scheme.equals("http", ignoreCase = true) ||
+                    uri.scheme.equals("https", ignoreCase = true)) &&
+            uri.path == "/stream"
+        ) {
+            val tid = uri.getQueryParameter("torrent")
+            val idx = uri.getQueryParameter("file")?.toIntOrNull() ?: -1
+            if (tid != null && idx >= 0) {
+                streamTorrentId = tid
+                streamFileIndex = idx
+            }
+        }
         startProgressUpdates()
     }
 
@@ -149,7 +205,7 @@ object PlayerController {
 
     fun seekForward() = seekTo(positionMs + SEEK_STEP_MS)
 
-    /** Stops playback and clears the current media (mini-player close). */
+    /** Stops playback and clears the current media (close button). */
     fun stop() {
         stopPlayback()
         hasMedia = false
@@ -163,9 +219,30 @@ object PlayerController {
         isOrientationLocked = false
     }
 
-    /** Rotate button: toggles between sensorLandscape and unspecified. */
+    /** Fullscreen button: toggles between sensorLandscape and unspecified. */
     fun toggleOrientationLock() {
         isOrientationLocked = !isOrientationLocked
+    }
+
+    fun selectAudioTrack(id: Int) {
+        player?.setAudioTrack(id)
+        refreshTracks()
+    }
+
+    fun selectSubtitleTrack(id: Int) {
+        player?.setSpuTrack(id)
+        refreshTracks()
+    }
+
+    /** Re-reads the libVLC track lists (called on ES events and menu open). */
+    fun refreshTracks() {
+        val p = player ?: return
+        audioTracks = p.audioTracks?.map { PlayerTrack(it.id, it.name ?: "") }
+            ?: emptyList()
+        subtitleTracks = p.spuTracks?.map { PlayerTrack(it.id, it.name ?: "") }
+            ?: emptyList()
+        currentAudioTrackId = p.audioTrack
+        currentSubtitleTrackId = p.spuTrack
     }
 
     /** Re-attaches video output; called when the full-screen layout appears. */
@@ -231,6 +308,36 @@ object PlayerController {
         }
     }
 
+    /**
+     * Polls the piece availability of the streamed file on a background
+     * thread (makeAdvancedInfoSync must not run on the UI thread) and
+     * publishes it as [bufferedFraction].
+     */
+    private fun pollBufferedFraction() {
+        val tid = streamTorrentId ?: return
+        val idx = streamFileIndex
+        val app = appContext ?: return
+        if (!bufferedPollInFlight.compareAndSet(false, true)) return
+        bufferedExecutor.execute {
+            val fraction = try {
+                TorrentEngine.getInstance(app).makeAdvancedInfoSync(tid)
+                    ?.filesAvailability
+                    ?.getOrNull(idx)
+                    ?.takeIf { it >= 0 }
+                    ?.toFloat()
+                    ?.coerceIn(0f, 1f)
+            } catch (t: Throwable) {
+                Log.w(TAG, "buffered fraction poll failed", t)
+                null
+            }
+            mainHandler.post {
+                bufferedPollInFlight.set(false)
+                // Ignore a stale result if another media started meanwhile.
+                if (streamTorrentId == tid) bufferedFraction = fraction
+            }
+        }
+    }
+
     private fun stopPlayback() {
         mainHandler.removeCallbacks(progressUpdater)
         try {
@@ -249,6 +356,14 @@ object PlayerController {
         isBuffering = false
         positionMs = 0L
         durationMs = 0L
+        audioTracks = emptyList()
+        subtitleTracks = emptyList()
+        currentAudioTrackId = -1
+        currentSubtitleTrackId = -1
+        bufferedFraction = null
+        streamTorrentId = null
+        streamFileIndex = -1
+        bufferedTick = 0
     }
 
     private fun startProgressUpdates() {

@@ -676,11 +676,14 @@
     <string name="shell_player_play">Play</string>
     <string name="shell_player_pause">Pause</string>
     <string name="shell_player_close">Close player</string>
-    <string name="shell_player_minimise">Minimise player</string>
     <string name="shell_player_expand">Expand player</string>
     <string name="shell_player_rewind">Back 10 seconds</string>
     <string name="shell_player_forward">Forward 10 seconds</string>
-    <string name="shell_player_rotate">Rotate screen</string>
+    <string name="shell_player_seek_bar">Seek</string>
+    <string name="shell_player_enter_fullscreen">Enter full screen</string>
+    <string name="shell_player_exit_fullscreen">Exit full screen</string>
+    <string name="shell_player_audio_tracks">Audio tracks</string>
+    <string name="shell_player_subtitle_tracks">Subtitles</string>
     <string name="shell_browser_back">Back</string>
     <string name="shell_browser_forward">Forward</string>
     <string name="shell_browser_reload">Reload</string>

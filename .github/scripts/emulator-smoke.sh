@@ -18,8 +18,16 @@
 #      downloading again -> 04b-global-running, 04c-global-stopped
 #   e) play while downloading    -> 05-playing, 05c-player-landscape
 #      (stream server, started right after the first bytes arrived)
-#      e2) the player is closed (Back / close, verified by a dump) and the
+#      e3) pause via player_playpause (state=Paused, position frozen)
+#      e4) resume via player_playpause (state=Playing, position advances)
+#      e5) player_fwd jumps the logged position forward by >= 8 s
+#      e6) player controls in the bottom bar (no centre overlay)
+#                                -> 05e-player-controls
+#      e7) player_fullscreen toggle -> landscape, controls -> 05f-player-landscape-controls
+#      e1) the expanded player survives a system rotation to landscape (05c)
+#      e2) the player is closed via player_close (verified by a dump) and the
 #      Downloads list is visible again
+#      e8) reopen the player, system Back closes it (overlay gone)
 #   g) stop torrent (while still downloading), then start it -> 07-stopped
 #   f) rotate shell              -> 06-landscape, 06b-portrait,
 #      06c-downloads-landscape (torrent in the list), 06d-site-landscape;
@@ -185,10 +193,30 @@ dump_ui() {
   return 1
 }
 
+# dump_ui_hard: patient dump for moments when the UI updates constantly
+# (torrent downloading, player position ticking): uiautomator then often
+# fails with "ERROR: could not get idle state", and a single failed dump
+# must not abort a step (run7 phone e) FAIL: stale dump, no folder drill-down).
+# Only a successful dump touches ${UI_XML}, so on success the content is fresh.
+dump_ui_hard() {
+  local i
+  for i in 1 2 3 4 5 6 7 8; do
+    if ash uiautomator dump /sdcard/st-ui.xml > /dev/null 2>>"${LOG}" \
+      && adb exec-out cat /sdcard/st-ui.xml > "${UI_XML}" 2>>"${LOG}" \
+      && grep -q '<hierarchy' "${UI_XML}"; then
+      return 0
+    fi
+    sleep 2
+  done
+  log "uiautomator dump failed (hard)"
+  return 1
+}
+
 cat > "${UI_PY}" <<'PY'
 """uiautomator dump helper.
 
 find <xml> <query>  -> prints "x y" of the best match (exit 1 if none)
+findtext <xml> <query> -> prints the text/content-desc of the best match
 texts <xml>         -> visible texts/content-descs, one per line
 
 Query: alternatives separated by "||", tried in order; each alternative is
@@ -265,9 +293,9 @@ def find(root, query):
                 continue
             score = (node.get("clickable") == "true") + (node.get("long-clickable") == "true")
             if best is None or score > best[0]:
-                best = (score, c)
+                best = (score, c, node)
         if best:
-            return best[1]
+            return best
     return None
 
 
@@ -278,7 +306,14 @@ def main():
         hit = find(root, sys.argv[3]) if root is not None else None
         if hit is None:
             sys.exit(1)
-        print(hit[0], hit[1])
+        print(hit[1][0], hit[1][1])
+    elif cmd == "findtext":
+        # findtext <xml> <query> -> text (or content-desc) of the best match
+        hit = find(root, sys.argv[3]) if root is not None else None
+        if hit is None:
+            sys.exit(1)
+        n = hit[2]
+        print((n.get("text") or n.get("content-desc") or "").strip())
     elif cmd == "idtexts" and root is not None:
         # idtexts <xml> <id> [<id> ...] -> "<id>=<text>" for matching nodes
         for n in root.iter("node"):
@@ -325,6 +360,22 @@ ui_has() { dump_ui && find_node "$1" > /dev/null; }
 tap_node() {
   local q="$1" mode="${2:-}" xy x y
   dump_ui || return 1
+  xy="$(find_node "${q}")" || return 1
+  read -r x y <<< "${xy}"
+  if [ "${mode}" = "long" ]; then
+    ash input swipe "${x}" "${y}" "${x}" "${y}" 1000
+  else
+    ash input tap "${x}" "${y}"
+  fi
+  log "tapped '${q}' at ${x},${y} ${mode}"
+  sleep 1
+  return 0
+}
+
+# tap_node_fresh <query> [long]: tap using the LAST dump (no new dump) — for
+# sequences that just made a hard dump and must not gamble on another one.
+tap_node_fresh() {
+  local q="$1" mode="${2:-}" xy x y
   xy="$(find_node "${q}")" || return 1
   read -r x y <<< "${xy}"
   if [ "${mode}" = "long" ]; then
@@ -1058,7 +1109,7 @@ to_torrent_list() {
 }
 
 play_from_details() {
-  local level
+  local level opened=0 xy
   to_torrent_list || true
   if ! tap_node "${ROW_Q} || contains:${TORRENT_NAME_RE}"; then
     PLAY_NOTE="torrent not in Downloads list"; return 1
@@ -1069,29 +1120,87 @@ play_from_details() {
   fi
   sleep 2
   # The torrent keeps its files in a folder: descend until a video shows up.
-  for level in 1 2 3; do
-    ui_has "contains:${VIDEO_RE}" && break
-    if ! tap_node "id:name && in:file_list && text:(?!\.\.$)(?!.*\.\w{2,4}$).+"; then
-      break
+  # While the torrent downloads, the UI updates every second and uiautomator
+  # regularly fails to reach idle state ("could not get idle state"), so every
+  # probe here re-dumps patiently and a single failed dump never ends the
+  # search; taps use the fresh dump directly (run7 phone e) FAIL: the old loop
+  # broke on the first failed dump and never opened the folder).
+  for level in 1 2 3 4 5 6 7 8; do
+    if ! dump_ui_hard; then
+      log "files tab: dump failed (level ${level}), retrying"
+      sleep 3
+      continue
     fi
-    log "opened folder (level ${level}) in Files tab"
-    sleep 2
+    find_node "id:name && contains:${VIDEO_RE}" > /dev/null && break
+    if [ "${opened}" -lt 3 ] \
+      && xy="$(find_node "id:name && in:file_list && text:(?!\.\.$)(?!.*\.\w{2,4}$).+")"; then
+      # A folder row: open it and wait until its row disappears (we are in).
+      local fname fx fy
+      fname="$(find_node_text "id:name && in:file_list && text:(?!\.\.$)(?!.*\.\w{2,4}$).+")"
+      read -r fx fy <<< "${xy}"
+      ash input tap "${fx}" "${fy}"
+      log "tapped folder '${fname}' at ${fx},${fy} in Files tab"
+      if wait_folder_opened "${fname}"; then
+        opened=$((opened + 1))
+        log "opened folder (level ${opened}) in Files tab"
+      else
+        log "folder '${fname}' did not open (tap missed?); will retry"
+      fi
+    else
+      # No video and no folder row in this dump: the tab may not have
+      # switched yet — tap Files again (harmless when already selected).
+      log "files tab: no video/folder row yet (level ${level})"
+      [ "${opened}" -eq 0 ] && tap_node_fresh "text:Files" || true
+      sleep 3
+    fi
   done
-  if ! tap_node "id:name && in:file_list && contains:${VIDEO_RE} || id:name && contains:${VIDEO_RE}" long; then
-    PLAY_NOTE="video file not found in Files tab (texts: $(text_lines | head -n 15 | tr '\n' ';' | cut -c1-200))"
+  dump_ui_hard || true
+  if ! find_node "id:name && contains:${VIDEO_RE}" > /dev/null; then
+    PLAY_NOTE="video file not found in Files tab after ${opened} folder level(s) (texts: $(text_lines | head -n 15 | tr '\n' ';' | cut -c1-200))"
+    return 1
+  fi
+  if ! tap_node_fresh "id:name && in:file_list && contains:${VIDEO_RE} || id:name && contains:${VIDEO_RE}" long; then
+    PLAY_NOTE="video row vanished before the long-press"
     return 1
   fi
   sleep 2
-  if ! tap_node "text:Play in app"; then
-    tap_node "${OVERFLOW_Q}" || true
-    sleep 1
-    if ! tap_node "text:Play in app"; then
-      PLAY_NOTE="'Play in app' action not found (menu texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-200))"
-      ash input keyevent KEYCODE_BACK
-      return 1
+  local tries
+  for tries in 1 2 3; do
+    dump_ui_hard || { sleep 2; continue; }
+    if tap_node_fresh "text:Play in app"; then
+      return 0
     fi
-  fi
-  return 0
+    if tap_node_fresh "${OVERFLOW_Q}"; then
+      sleep 1
+      dump_ui_hard || true
+      tap_node_fresh "text:Play in app" && return 0
+    fi
+    sleep 2
+  done
+  PLAY_NOTE="'Play in app' action not found (menu texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-200))"
+  ash input keyevent KEYCODE_BACK
+  return 1
+}
+
+# Text of the first node matching <query> in the last dump ("" if none).
+find_node_text() {
+  python3 -I "${UI_PY}" findtext "${UI_XML}" "$1"
+}
+
+# wait_folder_opened <name>: the tapped folder's row left the file list
+# (its children + the ".." row are shown instead). Fresh dumps only.
+wait_folder_opened() {
+  local name="$1" end=$((SECONDS + 15))
+  # The folder name goes into a full-match regex: escape it.
+  name="$(printf '%s' "${name}" | sed 's/[][\.*^$/()+?{}|]/\\&/g')"
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    dump_ui_hard || { sleep 2; continue; }
+    if ! find_node "id:name && in:file_list && text:${name}" > /dev/null; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
 }
 
 # PlayerController logcat lines since the last "play scheme=<scheme>".
@@ -1135,36 +1244,70 @@ wait_player() {
 # player_expanded: the full-screen player overlay (Compose tag) is in the dump.
 player_expanded() { ui_has "${PLAYER_Q}"; }
 
+# show_player_controls: the expanded player's controls auto-hide after ~3 s
+# while playing; tap the video centre until the transport bar
+# (tag player_playpause) is in a fresh dump. Returns 1 if the player is not
+# expanded or the controls never appeared.
+show_player_controls() {
+  local i size w h
+  for i in 1 2 3 4; do
+    dump_ui_hard || { sleep 2; continue; }
+    find_node "${PLAYER_Q}" > /dev/null || return 1
+    find_node "tag:player_playpause" > /dev/null && return 0
+    size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
+    w="${size%x*}"; h="${size#*x}"
+    ash input tap $((w / 2)) $((h / 2))
+    sleep 1
+  done
+  dump_ui_hard || true
+  find_node "tag:player_playpause" > /dev/null
+}
+
+# last_player_pos <scheme>: last logged position= value in ms (-1 if none).
+last_player_pos() {
+  local v
+  v="$(player_log "$1" | grep -oE 'position=[0-9]+ms' | tail -n 1 | cut -d= -f2 | tr -d 'ms')"
+  echo "${v:--1}"
+}
+
+# last_player_state <scheme>: value of the newest state= log line ("" if none).
+last_player_state() {
+  player_log "$1" | grep -oE 'state=[A-Za-z]+' | tail -n 1 | cut -d= -f2
+}
+
 # Close the expanded and the minimised player, verified by uiautomator dumps.
 # 1) Back (the app minimises the expanded player on Back, whatever screen is
 #    behind it) until the overlay is gone; 2) if Back did not do it, show the
-#    auto-hidden controls with a tap and press minimise/close; 3) close the
-#    mini-player strip. Returns 1 if anything of the player is still shown.
+#    auto-hidden controls with a tap and press close (stops playback);
+# 3) close the mini-player strip. Returns 1 if anything of the player is
+#    still shown.
 close_player() {
-  local i size w h
+  local i
   for i in 1 2 3 4; do
     dismiss_system_dialogs
-    player_expanded || break
+    dump_ui_hard || true
+    find_node "${PLAYER_Q}" > /dev/null || break
     if [ "${i}" -le 2 ]; then
       log "close_player: Back #${i} (expanded player shown)"
       ash input keyevent KEYCODE_BACK
     else
-      size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
-      w="${size%x*}"; h="${size#*x}"
-      ash input tap $((w / 2)) $((h / 2)); sleep 1
-      tap_node "tag:player_minimise" || tap_node "tag:player_close" || true
+      show_player_controls || true
+      tap_node "tag:player_close" || true
     fi
     sleep 2
   done
-  if player_expanded; then
-    log "close_player: expanded player still shown after Back/minimise"
+  dump_ui_hard || true
+  if find_node "${PLAYER_Q}" > /dev/null; then
+    log "close_player: expanded player still shown after Back/close"
     return 1
   fi
   for i in 1 2; do
-    ui_has "tag:mini_player_close" || break
-    tap_node "tag:mini_player_close"; sleep 2
+    dump_ui_hard || true
+    find_node "tag:mini_player_close" > /dev/null || break
+    tap_node_fresh "tag:mini_player_close"; sleep 2
   done
-  if ui_has "${PLAYER_Q} || tag:mini_player_bar"; then
+  dump_ui_hard || true
+  if find_node "${PLAYER_Q} || tag:mini_player_bar" > /dev/null; then
     log "close_player: player still shown after close attempts"
     return 1
   fi
@@ -1188,6 +1331,153 @@ ensure_list_clear() {
   fi
   record "${label}" PASS "player closed, Downloads list visible"
   return 0
+}
+
+# e3) pause via the player's play/pause button: state=Paused in logcat and
+#     the logged position stops advancing.
+player_pause_step() {
+  local end paused=0 p0 p1
+  show_player_controls || { record "e3) player pause" FAIL "controls not shown (no tag:player_playpause)"; return 1; }
+  tap_node_fresh "tag:player_playpause" || { record "e3) player pause" FAIL "player_playpause disappeared before the tap"; return 1; }
+  end=$((SECONDS + 15))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    if [ "$(last_player_state http)" = "Paused" ]; then paused=1; break; fi
+    sleep 2
+  done
+  if [ "${paused}" -ne 1 ]; then
+    record "e3) player pause" FAIL "no state=Paused in logcat after tapping play/pause; log: $(player_log http | tail -n 3 | tr '\n' ';' | cut -c1-200)"
+    return 1
+  fi
+  p0="$(last_player_pos http)"
+  sleep 6
+  p1="$(last_player_pos http)"
+  if [ "${p1}" -le "$((p0 + 500))" ]; then
+    record "e3) player pause" PASS "state=Paused; position frozen at ${p1}ms"
+  else
+    record "e3) player pause" FAIL "state=Paused but the position advanced ${p0} -> ${p1}ms"
+  fi
+}
+
+# e4) resume via the play/pause button: state=Playing and the position moves.
+player_resume_step() {
+  local end playing=0 p0 p1
+  show_player_controls || true
+  tap_node "tag:player_playpause" || { record "e4) player resume" FAIL "player_playpause not found"; return 1; }
+  end=$((SECONDS + 15))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    if [ "$(last_player_state http)" = "Playing" ]; then playing=1; break; fi
+    sleep 2
+  done
+  if [ "${playing}" -ne 1 ]; then
+    record "e4) player resume" FAIL "no state=Playing after the second tap; log: $(player_log http | tail -n 3 | tr '\n' ';' | cut -c1-200)"
+    return 1
+  fi
+  p0="$(last_player_pos http)"
+  end=$((SECONDS + 15))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    p1="$(last_player_pos http)"
+    if [ "${p1}" -gt "${p0}" ]; then
+      record "e4) player resume" PASS "state=Playing; position advancing (${p0} -> ${p1}ms)"
+      return 0
+    fi
+    sleep 2
+  done
+  record "e4) player resume" FAIL "state=Playing but the position is stuck at ${p0}ms"
+}
+
+# e5) +10 s: the logged position jumps forward by >= 8 s after player_fwd.
+player_seek_step() {
+  local end p0 p1=""
+  show_player_controls || true
+  p0="$(last_player_pos http)"
+  tap_node "tag:player_fwd" || { record "e5) player seek +10s" FAIL "player_fwd not found"; return 1; }
+  end=$((SECONDS + 15))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    p1="$(last_player_pos http)"
+    if [ "${p1}" -ge "$((p0 + 8000))" ]; then
+      record "e5) player seek +10s" PASS "position jumped ${p0} -> ${p1}ms after player_fwd"
+      return 0
+    fi
+    sleep 2
+  done
+  record "e5) player seek +10s" FAIL "position did not jump >= 8s after player_fwd (${p0} -> ${p1}ms)"
+}
+
+# e6) 05e: the compact bottom bar (rew/playpause/fwd/seek/fullscreen) is shown
+#     in the LOWER half of the screen; nothing covers the picture's centre.
+player_controls_shot() {
+  local pp_y size h
+  show_player_controls || { shot 05e-player-controls; record "e6) player controls" FAIL "controls not shown for 05e"; return 1; }
+  shot 05e-player-controls
+  pp_y="$(find_node "tag:player_playpause" | awk '{print $2}')"
+  size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
+  h="${size#*x}"
+  if [ -n "${pp_y}" ] && [ -n "${h}" ] && [ "${pp_y}" -gt "$((h / 2))" ] \
+    && find_node "tag:player_seek" > /dev/null && find_node "tag:player_close" > /dev/null \
+    && find_node "tag:player_title" > /dev/null; then
+    record "e6) player controls" PASS "bottom bar at y=${pp_y} of ${h}px (rew/playpause/fwd/seek/fullscreen), slim top row with close+title"
+  else
+    record "e6) player controls" FAIL "bottom bar incomplete or not at the bottom (playpause y=${pp_y:-none} of ${h:-?}px)"
+  fi
+}
+
+# e7) fullscreen toggle: the activity rotates to landscape (sensorLandscape),
+#     the player survives and the controls are shown -> 05f; then back.
+player_fullscreen_step() {
+  local rot ok=0
+  show_player_controls || true
+  if ! tap_node "tag:player_fullscreen"; then
+    shot 05f-player-landscape-controls
+    record "e7) player fullscreen" FAIL "player_fullscreen not found"
+    return 1
+  fi
+  sleep 5 # activity recreation into sensorLandscape
+  dismiss_system_dialogs
+  rot="$(ash dumpsys window displays | grep -oE 'mCurrentRotation=[^ ]+' | head -n 1 | tr -d '\r')"
+  log "after fullscreen tap: ${rot}"
+  show_player_controls || true
+  shot 05f-player-landscape-controls
+  if player_expanded; then
+    if [ "${NATURAL_LANDSCAPE}" -eq 1 ]; then
+      # Tablet is already landscape: the toggle must simply keep the player.
+      ok=1
+    else
+      printf '%s' "${rot}" | grep -qE 'ROTATION_90|ROTATION_270' && ok=1
+    fi
+  fi
+  if [ "${ok}" -eq 1 ]; then
+    record "e7) player fullscreen" PASS "fullscreen toggle -> landscape (${rot}), controls visible over the video"
+  else
+    record "e7) player fullscreen" FAIL "after the fullscreen toggle: expanded=$(player_expanded && echo 1 || echo 0), ${rot}"
+  fi
+  # Toggle back (unspecified -> the natural orientation locked by the harness).
+  show_player_controls || true
+  tap_node "tag:player_fullscreen" || true
+  sleep 4
+  dismiss_system_dialogs
+}
+
+# e8) reopen the player and close it with the system Back key.
+step_back_close() {
+  ensure_app "e8) back closes player" || { record "e8) back closes player" FAIL "skipped: app not healthy"; return 1; }
+  if ! play_from_details; then
+    record "e8) back closes player" FAIL "could not reopen the player: ${PLAY_NOTE}"
+    return 1
+  fi
+  if ! wait_player http; then
+    record "e8) back closes player" FAIL "player not rendering after reopen: ${PLAYER_STATE}; log: $(player_log http | tail -n 3 | tr '\n' ';' | cut -c1-160)"
+    close_player || true
+    return 1
+  fi
+  PLAYER_OPEN=1
+  ash input keyevent KEYCODE_BACK
+  sleep 3
+  if player_expanded; then
+    record "e8) back closes player" FAIL "expanded player still shown after the system Back key"
+  else
+    record "e8) back closes player" PASS "system Back closed the expanded player (overlay gone)"
+  fi
+  close_player || true
 }
 
 step_e() {
@@ -1217,6 +1507,13 @@ step_e() {
     record "e) play" FAIL "after ${PLAY_WAIT}s: ${PLAYER_STATE} via ${how}; log: $(player_log http | tail -n 4 | tr '\n' ';' | cut -c1-200)"
   fi
   if [ "${PLAYER_OPEN}" -eq 1 ]; then
+    # Player controls while the torrent is still downloading (fix9).
+    player_pause_step
+    player_resume_step
+    player_seek_step
+    player_controls_shot
+    player_fullscreen_step
+    # e1) the expanded player also survives a SYSTEM rotation to landscape.
     set_orientation landscape
     dismiss_system_dialogs
     sleep 2
@@ -1229,8 +1526,18 @@ step_e() {
     set_orientation natural
     dismiss_system_dialogs
     sleep 2
+    # e2) close via the player's close button -> back to the Downloads list.
+    show_player_controls || true
+    tap_node "tag:player_close" || true
+    sleep 2
   fi
   ensure_list_clear "e2) close player" || true
+  # e8) the system Back key closes the player too (reopen first).
+  if [ "${PLAYER_OPEN}" -eq 1 ] || [ -z "${PLAY_NOTE}" ]; then
+    step_back_close
+  else
+    record "e8) back closes player" FAIL "skipped: the player could not be opened in e)"
+  fi
 }
 step_e
 
