@@ -254,6 +254,7 @@
     <string name="tracker_state_not_working">Not working</string>
     <string name="tracker_state_updating">Updating…</string>
     <string name="tracker_state_not_contacted">Not contacted yet</string>
+    <string name="tracker_state_unknown">Unknown</string>
     <string name="share_tracker_url">Share URL…</string>
     <string name="delete_selected_tracker">Delete selected tracker?</string>
     <string name="delete_selected_trackers">Delete selected trackers?</string>

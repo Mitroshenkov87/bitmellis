@@ -260,6 +260,53 @@ public class Utils {
         return matcher.matches();
     }
 
+    @NonNull
+    public static String sanitizeTrackerUrl(@Nullable String url) {
+        if (url == null) {
+            return "";
+        }
+
+        try {
+            java.net.URI uri = new java.net.URI(url);
+            if (uri.getScheme() != null && uri.getHost() != null) {
+                StringBuilder sanitized = new StringBuilder()
+                        .append(uri.getScheme())
+                        .append("://");
+                String host = uri.getHost();
+                if (host.indexOf(':') >= 0 && !host.startsWith("[")) {
+                    sanitized.append('[').append(host).append(']');
+                } else {
+                    sanitized.append(host);
+                }
+                if (uri.getPort() >= 0) {
+                    sanitized.append(':').append(uri.getPort());
+                }
+                if (uri.getRawPath() != null) {
+                    sanitized.append(uri.getRawPath());
+                }
+                return sanitized.toString();
+            }
+        } catch (java.net.URISyntaxException ignored) {
+        }
+
+        int query = url.indexOf('?');
+        int fragment = url.indexOf('#');
+        int end = url.length();
+        if (query >= 0) {
+            end = Math.min(end, query);
+        }
+        if (fragment >= 0) {
+            end = Math.min(end, fragment);
+        }
+        String sanitized = url.substring(0, end);
+        int scheme = sanitized.indexOf("://");
+        int userInfo = sanitized.lastIndexOf('@');
+        if (scheme >= 0 && userInfo > scheme + 2) {
+            return sanitized.substring(0, scheme + 3) + sanitized.substring(userInfo + 1);
+        }
+        return sanitized;
+    }
+
     public static boolean isHash(@NonNull String hash) {
         if (hash == null || hash.isEmpty())
             return false;

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Popup test page</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    background: #121212;
+    color: #e3e3e3;
+    font-family: system-ui, sans-serif;
+    font-size: 20px;
+    line-height: 1.5;
+    padding: 24px;
+  }
+  .thumbnail {
+    display: block;
+    width: 300px;
+    height: 200px;
+    margin-top: 16px;
+  }
+  .thumbnail img {
+    display: block;
+    width: 300px;
+    height: 200px;
+  }
+  button {
+    display: block;
+    margin-top: 24px;
+    font-size: 20px;
+    padding: 12px;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Popup test page</h1>
+  <article>
+    <h2>Topic: screenshot comparison</h2>
+    <p>A forum page with image-host thumbnails.</p>
+    <a class="thumbnail" target="_blank" href="popup-target.html" aria-label="Open screenshot in new tab"><img src="popup-thumbnail.svg" alt="Screenshot thumbnail" width="300" height="200"></a>
+  </article>
+  <button type="button" onclick="window.open('popup-target.html', '_blank')">Open target with script</button>
+</main>
+</body>
+</html>

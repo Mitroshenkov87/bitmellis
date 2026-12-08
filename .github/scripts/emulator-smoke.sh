@@ -1102,6 +1102,103 @@ step_b() {
   fi
 }
 step_b
+
+# ---------------------------------------------------------------------------
+# 14a/14b) GeckoView OnNewSession: target=_blank and window.open must return a
+# fresh unopened session. Run in both modes, before any full-only test steps.
+# ---------------------------------------------------------------------------
+POPUP_TEST_URL="resource://android/assets/startpage/popup-test.html"
+POPUP_TARGET_Q="contains:Popup target loaded && notin:browser_tab_selected && notin:browser_tab"
+
+browser_tab_count() {
+  python3 -I - "${UI_XML}" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (ET.ParseError, OSError):
+    print(0)
+else:
+    print(sum(n.get("resource-id") in ("browser_tab", "browser_tab_selected")
+              for n in root.iter("node")))
+PY
+}
+
+load_popup_test() {
+  go_section Site > /dev/null 2>&1 || true
+  sleep 2
+  dismiss_home_dialog > /dev/null 2>&1 || true
+  tap_node "${ADDRESS_Q}" || return 1
+  sleep 1
+  ash input keycombination 113 29 || true # Ctrl+A
+  ash input keyevent KEYCODE_DEL
+  ash input text "${POPUP_TEST_URL}"
+  ash input keyevent KEYCODE_ENTER
+  wait_for "text:Popup test page" 30
+}
+
+step_popup_case() {
+  local label="$1" control="$2" shot_name="$3"
+  local before_pid after_pid before_count after_count=0 target=0 metadata=0 problem="" details
+  ensure_app "${label}" || { record "${label}" FAIL "skipped: app not healthy"; return 1; }
+  if ! load_popup_test; then
+    shot "${shot_name}"
+    record "${label}" FAIL "new-session: bundled popup test page did not load through the address bar"
+    return 1
+  fi
+  dump_ui > /dev/null || { record "${label}" FAIL "new-session: no UI dump before popup tap"; return 1; }
+  before_count="$(browser_tab_count)"
+  before_pid="$(app_pid)"
+  if [ -z "${before_pid}" ] || ! tap_node_fresh "${control}"; then
+    shot "${shot_name}"
+    record "${label}" FAIL "new-session: popup control not tappable or app pid missing before tap"
+    return 1
+  fi
+
+  local end=$((SECONDS + 30))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    if dump_ui > /dev/null; then
+      after_count="$(browser_tab_count)"
+      target=0
+      metadata=0
+      find_node "${POPUP_TARGET_Q}" > /dev/null && target=1
+      if find_node "contains:Popup target loaded && in:browser_tab_selected" > /dev/null \
+        && find_node "tag:browser_address_bar && contains:popup-target.html" > /dev/null; then
+        metadata=1
+      fi
+      if [ "${target}" -eq 1 ] && [ "${metadata}" -eq 1 ] \
+        && [ "${after_count}" -eq $((before_count + 1)) ]; then
+        break
+      fi
+    fi
+    sleep 1
+  done
+  after_pid="$(app_pid)"
+  shot "${shot_name}"
+  problem="$(health_problem)"
+  details="new-session: pid=${before_pid}->${after_pid:-none}, tabs=${before_count}->${after_count}, target_text=${target}, tab_url_title=${metadata}, health=${problem:-ok}"
+  if [ -n "${after_pid}" ] && [ "${after_pid}" = "${before_pid}" ] \
+    && [ "${after_count}" -eq $((before_count + 1)) ] && [ "${target}" -eq 1 ] \
+    && [ "${metadata}" -eq 1 ] && [ -z "${problem}" ]; then
+    record "${label}" PASS "${details}"
+  else
+    record "${label}" FAIL "${details}"
+  fi
+
+  if [ -n "${problem}" ]; then
+    ensure_app "${label} recovery" || true
+  elif [ "${after_count}" -gt "${before_count}" ]; then
+    if tap_node "text:Close tab && in:browser_tab_selected"; then
+      wait_for "text:Popup test page" 10 || log "${label}: opener page not confirmed after closing popup tab"
+    else
+      log "${label}: selected popup tab could not be closed"
+    fi
+  fi
+}
+
+step_popup_case "14a) target blank new-session" "text:Screenshot thumbnail || text:Open screenshot in new tab" 14a-popup-target-blank
+step_popup_case "14b) window.open new-session" "text:Open target with script" 14b-popup-window-open
+
 a logcat -d -v threadtime BrowserStore:V '*:S' > "${OUT}/ublock-log-early.txt" 2>>"${LOG}" || true
 
 if [ "${SMOKE_MODE}" = "full" ]; then
@@ -3628,17 +3725,31 @@ step_ubo() {
     done
     elapsed_ms=$(($(date +%s%3N) - opened_ms))
   fi
+  if [ "${pane}" -eq 1 ]; then
+    log "12a: pane accessibility content found; waiting 5 s for compositor settle before screenshot"
+    sleep 5
+  fi
   shot 12a-ubo-dashboard
   if [ "${pane}" -eq 1 ]; then
-    record "12a) uBO dashboard" PASS "dashboard pane content rendered (took ${elapsed_ms} ms after open)"
+    record "12a) uBO dashboard" PASS "dashboard pane content rendered (took ${elapsed_ms} ms after open; 5 s settle before screenshot)"
   elif [ "${dashboard}" -eq 1 ]; then
     record "12a) uBO dashboard" FAIL "uBO dashboard pane blank: tab strip visible, no pane content after 30 s"
   else
     record "12a) uBO dashboard" FAIL "dashboard content not visible after Site menu > uBlock Origin (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-180))"
   fi
 
-  local filters=0
-  if [ "${dashboard}" -eq 1 ] && tap_node "text:Filter lists"; then
+  local filters=0 filter_tab=0 filter_attempt
+  if [ "${dashboard}" -eq 1 ]; then
+    for filter_attempt in 1 2 3 4 5; do
+      if tap_node "text:Filter lists || contains:Filter lists"; then
+        filter_tab=1
+        break
+      fi
+      log "12b: Filter lists tab not found on fresh dump ${filter_attempt}/5; retrying"
+      sleep 1
+    done
+  fi
+  if [ "${filter_tab}" -eq 1 ]; then
     local filter_end=$((SECONDS + 15))
     while [ "${SECONDS}" -lt "${filter_end}" ]; do
       if dump_ui > /dev/null && find_node "contains:(Purge all caches|Auto-update filter lists|Update now)" > /dev/null; then
@@ -3648,12 +3759,14 @@ step_ubo() {
       sleep 1
     done
     log "uBO filter-list counts: $(text_lines | grep -Ei '[0-9][0-9,.]* (filters?|rules?|entries)|[0-9]+ lists?' | head -n 12 | tr '\n' ';' | cut -c1-240)"
+  else
+    log "12b: Filter lists tab could not be tapped after 5 fresh dumps"
   fi
   shot 12b-ubo-filter-lists
   if [ "${filters}" -eq 1 ]; then
     record "12b) uBO filter lists" PASS "Filter lists pane content rendered; visible counts logged when exposed"
   else
-    record "12b) uBO filter lists" WARN "Filter lists pane content not reachable by accessibility text (best effort)"
+    record "12b) uBO filter lists" WARN "Filter lists pane content not reachable by accessibility text (best effort; tab_tapped=${filter_tab})"
   fi
   if ! tap_node "text:Close tab && in:browser_tab_selected"; then
     record "12c) uBO tab close" WARN "selected dashboard tab close control not found"

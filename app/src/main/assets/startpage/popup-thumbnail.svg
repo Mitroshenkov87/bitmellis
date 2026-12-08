@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200">
+  <rect width="300" height="200" fill="#263238"/>
+  <rect x="12" y="12" width="276" height="176" rx="8" fill="#37474f" stroke="#22e5ff" stroke-width="3"/>
+  <circle cx="72" cy="66" r="24" fill="#ffca28"/>
+  <path d="M28 158 100 92l48 43 38-31 86 54Z" fill="#26a69a"/>
+  <text x="150" y="178" fill="#fff" font-family="system-ui, sans-serif" font-size="18" text-anchor="middle">Screenshot</text>
+</svg>

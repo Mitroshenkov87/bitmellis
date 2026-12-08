@@ -19,6 +19,7 @@
 
 package org.proninyaroslav.libretorrent.core.model.session;
 
+import android.content.Context;
 import android.net.Uri;
 import android.text.TextUtils;
 import android.util.Log;
@@ -50,6 +51,9 @@ import org.libtorrent4j.alerts.PortmapErrorAlert;
 import org.libtorrent4j.alerts.SaveResumeDataAlert;
 import org.libtorrent4j.alerts.SessionErrorAlert;
 import org.libtorrent4j.alerts.TorrentAlert;
+import org.libtorrent4j.alerts.TrackerAlert;
+import org.libtorrent4j.alerts.TrackerErrorAlert;
+import org.libtorrent4j.alerts.TrackerWarningAlert;
 import org.libtorrent4j.swig.add_torrent_params;
 import org.libtorrent4j.swig.alert;
 import org.libtorrent4j.swig.alert_category_t;
@@ -128,6 +132,8 @@ public class TorrentSessionImpl extends SessionManager
             AlertType.SESSION_STATS.swig(),
             AlertType.SAVE_RESUME_DATA.swig(),
             AlertType.I2P.swig(),
+            AlertType.TRACKER_ERROR.swig(),
+            AlertType.TRACKER_WARNING.swig(),
     };
 
     /* Base unit in KiB. Used for create torrent */
@@ -136,6 +142,8 @@ public class TorrentSessionImpl extends SessionManager
     private static final int[] torrentVersions = {0, 1, 2};
     private static final String PEER_FINGERPRINT = "Lr"; /* called peer id */
     private static final String USER_AGENT = "LibreTorrent %s";
+    /* Upstream LibreTorrent release this fork is based on; only for the torrent client identity. */
+    private static final String UPSTREAM_LIBRETORRENT_VERSION = "4.1.1";
 
     private final InnerListener innerListener;
     private final ConcurrentLinkedQueue<TorrentEngineListener> listeners = new ConcurrentLinkedQueue<>();
@@ -153,6 +161,7 @@ public class TorrentSessionImpl extends SessionManager
     private final TorrentRepository repo;
     private final FileSystemFacade fs;
     private final SystemFacade system;
+    private final Context appContext;
     private final SessionLogger sessionLogger;
     private boolean started;
     private final AtomicBoolean stopRequested;
@@ -160,7 +169,8 @@ public class TorrentSessionImpl extends SessionManager
 
     public TorrentSessionImpl(@NonNull TorrentRepository repo,
                               @NonNull FileSystemFacade fs,
-                              @NonNull SystemFacade system) {
+                              @NonNull SystemFacade system,
+                              @NonNull Context appContext) {
         super(false);
 
         this.stopRequested = new AtomicBoolean(false);
@@ -169,6 +179,7 @@ public class TorrentSessionImpl extends SessionManager
         this.repo = repo;
         this.fs = fs;
         this.system = system;
+        this.appContext = appContext;
         innerListener = new InnerListener();
         loadTorrentsExec = Executors.newCachedThreadPool();
     }
@@ -818,6 +829,13 @@ public class TorrentSessionImpl extends SessionManager
         if (isRunning())
             return;
 
+        try {
+            File caBundle = SslCertificateStore.install(appContext);
+            Log.i(TAG, "OpenSSL CA bundle: " + caBundle.getAbsolutePath());
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to export the Android CA bundle; HTTPS validation setting is unchanged", e);
+        }
+
         SessionParams params = loadSettings();
         SettingsPack settingsPack = params.getSettings();
         settings_pack sp = settingsPack.swig();
@@ -837,22 +855,17 @@ public class TorrentSessionImpl extends SessionManager
         sp.set_int(settings_pack.int_types.alert_queue_size.swigValue(), 5000);
         sp.set_bool(settings_pack.bool_types.announce_to_all_trackers.swigValue(), true);
         sp.set_bool(settings_pack.bool_types.announce_to_all_tiers.swigValue(), true);
-        sp.set_bool(settings_pack.bool_types.validate_https_trackers.swigValue(), false);
 
-        String versionName = system.getAppVersionName();
-        if (versionName != null) {
-            int[] version = Utils.getVersionComponents(versionName);
+        int[] version = Utils.getVersionComponents(UPSTREAM_LIBRETORRENT_VERSION);
+        String fingerprint = libtorrent.generate_fingerprint(PEER_FINGERPRINT,
+                version[0], version[1], version[2], 0);
+        sp.set_str(settings_pack.string_types.peer_fingerprint.swigValue(), fingerprint);
 
-            String fingerprint = libtorrent.generate_fingerprint(PEER_FINGERPRINT,
-                    version[0], version[1], version[2], 0);
-            sp.set_str(settings_pack.string_types.peer_fingerprint.swigValue(), fingerprint);
+        String userAgent = String.format(USER_AGENT, UPSTREAM_LIBRETORRENT_VERSION);
+        sp.set_str(settings_pack.string_types.user_agent.swigValue(), userAgent);
 
-            String userAgent = String.format(USER_AGENT, Utils.getAppVersionNumber(versionName));
-            sp.set_str(settings_pack.string_types.user_agent.swigValue(), userAgent);
-
-            Log.i(TAG, "Peer fingerprint: " + sp.get_str(settings_pack.string_types.peer_fingerprint.swigValue()));
-            Log.i(TAG, "User agent: " + sp.get_str(settings_pack.string_types.user_agent.swigValue()));
-        }
+        Log.i(TAG, "Peer fingerprint: " + sp.get_str(settings_pack.string_types.peer_fingerprint.swigValue()));
+        Log.i(TAG, "User agent: " + sp.get_str(settings_pack.string_types.user_agent.swigValue()));
 
         if (settings.useRandomPort) {
             setRandomPort(settings);
@@ -1033,12 +1046,38 @@ public class TorrentSessionImpl extends SessionManager
                     break;
                 case SAVE_RESUME_DATA:
                     handleSaveMetadata((SaveResumeDataAlert) alert);
+                    checkError(alert);
+                    if (settings.logging)
+                        sessionLogger.send(alert);
+                    break;
+                case TRACKER_ERROR:
+                case TRACKER_WARNING:
+                    logTrackerAlert(alert);
+                    if (settings.logging)
+                        sessionLogger.send(alert);
+                    break;
                 default:
                     checkError(alert);
                     if (settings.logging)
                         sessionLogger.send(alert);
                     break;
             }
+        }
+    }
+
+    private void logTrackerAlert(Alert<?> alert) {
+        String url = Utils.sanitizeTrackerUrl(((TrackerAlert<?>) alert).trackerUrl());
+        if (alert instanceof TrackerErrorAlert trackerError) {
+            String message = trackerError.errorMessage();
+            if (TextUtils.isEmpty(message) && trackerError.error() != null) {
+                message = trackerError.error().getMessage();
+            }
+            Log.e(TAG, "Tracker error: " + url + " | " +
+                    (TextUtils.isEmpty(message) ? "Unknown tracker error" : message));
+        } else if (alert instanceof TrackerWarningAlert trackerWarning) {
+            String message = trackerWarning.warningMessage();
+            Log.w(TAG, "Tracker warning: " + url + " | " +
+                    (TextUtils.isEmpty(message) ? "Unknown tracker warning" : message));
         }
     }
 

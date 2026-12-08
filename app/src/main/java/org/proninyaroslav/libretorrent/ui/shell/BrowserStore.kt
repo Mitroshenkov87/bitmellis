@@ -288,7 +288,11 @@ object BrowserStore {
     val currentTab: BrowserTab?
         get() = tabs.getOrNull(currentIndex)
 
-    fun newTab(context: Context, loadHome: Boolean = true): BrowserTab {
+    fun newTab(
+        context: Context,
+        loadHome: Boolean = true,
+        openSession: Boolean = true
+    ): BrowserTab {
         appContext = context.applicationContext
         val session = GeckoSession()
         val tab = BrowserTab(session)
@@ -328,9 +332,15 @@ object BrowserStore {
                 session: GeckoSession,
                 uri: String
             ): GeckoResult<GeckoSession>? {
-                val context = appContext ?: return null
-                // Gecko loads the pending URI into the returned session itself.
-                return GeckoResult.fromValue(newTab(context, loadHome = false).session)
+                return try {
+                    val context = appContext ?: return null
+                    val tab = newTab(context, loadHome = false, openSession = false)
+                    Log.i(TAG, "new-session: returned unopened tab for $uri")
+                    GeckoResult.fromValue(tab.session)
+                } catch (throwable: Throwable) {
+                    Log.e(TAG, "new-session: failed for $uri", throwable)
+                    null
+                }
             }
 
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
@@ -372,9 +382,11 @@ object BrowserStore {
             }
         })
 
-        session.open(runtime(context))
-        if (loadHome) {
-            session.loadUri(homeUrl(context))
+        if (openSession) {
+            session.open(runtime(context))
+            if (loadHome) {
+                session.loadUri(homeUrl(context))
+            }
         }
         tabs.add(tab)
         currentIndex = tabs.lastIndex

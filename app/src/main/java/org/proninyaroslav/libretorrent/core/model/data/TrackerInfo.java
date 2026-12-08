@@ -119,30 +119,32 @@ public class TrackerInfo extends AbstractInfoParcel<TrackerInfo> {
         var numWorking = statusMap.get(Status.WORKING);
         var numNotWorking = statusMap.get(Status.NOT_WORKING);
         var numNotContacted = statusMap.get(Status.NOT_CONTACTED);
+        String message;
+        if (TextUtils.isEmpty(firstTrackerMessage)) {
+            message = firstErrorMessage;
+        } else if (TextUtils.isEmpty(firstErrorMessage) || firstTrackerMessage.equals(firstErrorMessage)) {
+            message = firstTrackerMessage;
+        } else {
+            message = firstTrackerMessage + "\n" + firstErrorMessage;
+        }
 
         if (numUpdating != null && numUpdating > 0) {
-            return new Result(Status.UPDATING, "");
+            return new Result(Status.UPDATING, message);
         } else if (numWorking != null && numWorking > 0) {
-            return new Result(Status.WORKING, firstTrackerMessage);
+            return new Result(Status.WORKING, message);
         } else if (numNotWorking != null && numNotWorking > 0) {
             // NOT_WORKING takes priority over NOT_CONTACTED. For v1-only or v2-only torrents
             // the unused infohash endpoints appear as NOT_CONTACTED, so requiring ALL endpoints
             // to be NOT_WORKING would incorrectly fall through to UNKNOWN.
             return new Result(
                     Status.NOT_WORKING,
-                    TextUtils.isEmpty(firstTrackerMessage)
-                            ? firstErrorMessage
-                            : firstTrackerMessage
+                    TextUtils.isEmpty(message) ? "No response / unknown error" : message
             );
         } else if (numNotContacted != null && numNotContacted.equals(numEndpoints)) {
-            return new Result(Status.NOT_CONTACTED,
-                    TextUtils.isEmpty(firstTrackerMessage)
-                            ? firstErrorMessage
-                            : firstTrackerMessage
-            );
+            return new Result(Status.NOT_CONTACTED, message);
         }
 
-        return new Result(Status.UNKNOWN, "");
+        return new Result(Status.UNKNOWN, message);
     }
 
     private void calcStatusCount(

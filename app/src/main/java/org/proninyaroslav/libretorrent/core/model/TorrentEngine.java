@@ -138,7 +138,8 @@ public class TorrentEngine {
         downloadsCompleted = new DownloadsCompletedListener(this);
         session = new TorrentSessionImpl(repo,
                 fs,
-                SystemFacadeHelper.getSystemFacade(appContext));
+                SystemFacadeHelper.getSystemFacade(appContext),
+                appContext);
         session.setSettings(pref.readSessionSettings(), false);
         session.addListener(engineListener);
     }

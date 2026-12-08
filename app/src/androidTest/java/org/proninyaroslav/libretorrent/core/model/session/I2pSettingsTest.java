@@ -16,7 +16,7 @@ import java.lang.reflect.Method;
 public class I2pSettingsTest {
     @Test
     public void disablingAndReenablingClearsAndRestoresSamHost() throws Exception {
-        TorrentSessionImpl session = new TorrentSessionImpl(null, null, null);
+        TorrentSessionImpl session = new TorrentSessionImpl(null, null, null, null);
         Method apply = TorrentSessionImpl.class.getDeclaredMethod("applyI2p", SessionSettings.class, SettingsPack.class);
         apply.setAccessible(true);
         SettingsPack pack = new SettingsPack();

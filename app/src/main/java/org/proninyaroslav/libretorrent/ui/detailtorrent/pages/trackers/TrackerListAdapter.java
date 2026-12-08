@@ -40,6 +40,7 @@ import com.google.android.material.color.MaterialColors;
 
 import com.mitroshenkov.bitmellis.R;
 import org.proninyaroslav.libretorrent.core.model.data.TrackerInfo;
+import org.proninyaroslav.libretorrent.core.utils.Utils;
 import com.mitroshenkov.bitmellis.databinding.ItemTrackersListBinding;
 import org.proninyaroslav.libretorrent.ui.Selectable;
 
@@ -143,7 +144,7 @@ public class TrackerListAdapter extends ListAdapter<TrackerItem, TrackerListAdap
              */
             binding.card.setCheckable(hasSelection);
             binding.card.setChecked(isSelected);
-            binding.url.setText(item.url);
+            binding.url.setText(Utils.sanitizeTrackerUrl(item.url));
 
             var status = switch (item.status) {
                 case TrackerInfo.Status.NOT_CONTACTED ->
@@ -154,7 +155,7 @@ public class TrackerListAdapter extends ListAdapter<TrackerItem, TrackerListAdap
                         context.getString(R.string.tracker_state_updating);
                 case TrackerInfo.Status.NOT_WORKING ->
                         context.getString(R.string.tracker_state_not_working);
-                default -> "";
+                default -> context.getString(R.string.tracker_state_unknown);
             };
             if (TextUtils.isEmpty(status)) {
                 binding.status.setVisibility(View.GONE);
@@ -176,15 +177,20 @@ public class TrackerListAdapter extends ListAdapter<TrackerItem, TrackerListAdap
                 } else {
                     binding.status.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.colorOk));
                 }
+                binding.message.setTextColor(statusTextColor);
             } else if (item.status == TrackerInfo.Status.NOT_WORKING) {
                 TypedValue typedValue = new TypedValue();
+                int errorColor;
                 if (context.getTheme().resolveAttribute(R.attr.colorError, typedValue, true)) {
-                    binding.status.setTextColor(typedValue.data);
+                    errorColor = typedValue.data;
                 } else {
-                    binding.status.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.design_default_color_error));
+                    errorColor = androidx.core.content.ContextCompat.getColor(context, R.color.design_default_color_error);
                 }
+                binding.status.setTextColor(errorColor);
+                binding.message.setTextColor(errorColor);
             } else {
                 binding.status.setTextColor(statusTextColor);
+                binding.message.setTextColor(statusTextColor);
             }
         }
 
