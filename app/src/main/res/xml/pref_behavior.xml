@@ -3,6 +3,14 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="@string/pref_key_start_torrents_after_add"
+        android:persistent="false"
+        android:summary="@string/pref_start_torrents_after_add_summary"
+        android:title="@string/pref_start_torrents_after_add_title"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
         android:key="@string/pref_key_unmetered_connections_only"
         android:persistent="false"
         android:summary="@string/pref_umnetered_connections_only_summary"

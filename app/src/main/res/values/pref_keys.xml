@@ -52,6 +52,8 @@
     <string name="pref_key_auto_manage" translatable="false">pref_key_auto_manage</string>
     <!-- Behavior and appearance settings -->
     <string name="pref_key_autostart" translatable="false">pref_key_autostart</string>
+    <string name="pref_key_start_torrents_after_add" translatable="false">start_torrents_after_add</string>
+    <string name="pref_key_global_pause" translatable="false">global_pause</string>
     <string name="pref_key_theme" translatable="false">pref_key_theme_v2</string>
     <string name="pref_key_locale" translatable="false">pref_key_locale</string>
     <string name="pref_key_theme_dynamic_colors" translatable="false">pref_key_theme_dynamic_colors</string>

@@ -13,7 +13,7 @@
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:paddingTop="8dp"
-        android:paddingBottom="@dimen/list_fab_padding"
+        android:paddingBottom="@dimen/list_two_fab_padding"
         android:scrollbarStyle="outsideOverlay"
         android:scrollbars="vertical"
         app:layout_behavior="@string/appbar_scrolling_view_behavior"
@@ -40,15 +40,39 @@
         <include layout="@layout/list_load_indicator" />
     </RelativeLayout>
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/add_torrent_fab"
-        style="?attr/floatingActionButtonPrimaryStyle"
+    <!-- SiteTorrent: global play/pause toggle stacked above the add FAB.
+         Colour (green/red) and icon (pause/play) both change; the list has
+         bottom padding (list_two_fab_padding) so its last row stays clear. -->
+    <LinearLayout
+        android:id="@+id/fab_column"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="16dp"
-        android:contentDescription="@string/add_torrent_title"
-        app:srcCompat="@drawable/add_to_close_anim" />
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/global_toggle_fab"
+            style="?attr/floatingActionButtonSmallStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:contentDescription="@string/global_pause_all_torrents"
+            android:visibility="gone"
+            app:backgroundTint="@color/global_toggle_running"
+            app:srcCompat="@drawable/ic_pause_24px"
+            app:tint="@color/global_toggle_icon"
+            tools:visibility="visible" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/add_torrent_fab"
+            style="?attr/floatingActionButtonPrimaryStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/add_torrent_title"
+            app:srcCompat="@drawable/add_to_close_anim" />
+    </LinearLayout>
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar_layout"

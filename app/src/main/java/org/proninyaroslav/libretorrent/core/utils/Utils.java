@@ -129,11 +129,14 @@ public class Utils {
     public static final String HTTP_PREFIX = "http";
     public static final String HTTPS_PREFIX = "https";
     public static final String INFOHASH_PREFIX = "magnet:?xt=urn:btih:";
+    /* BitTorrent v2 (BEP 52): multihash, 0x12 = SHA-256, 0x20 = 32 bytes */
+    public static final String INFOHASH_V2_PREFIX = "magnet:?xt=urn:btmh:1220";
     public static final String FILE_PREFIX = "file";
     public static final String CONTENT_PREFIX = "content";
     public static final String TRACKER_URL_PATTERN =
             "^(https?|udp)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]";
-    public static final String HASH_PATTERN = "\\b[0-9a-fA-F]{5,40}\\b";
+    /* v1 (SHA-1, up to 40 hex) or a full v2 (SHA-256, 64 hex) info hash */
+    public static final String HASH_PATTERN = "\\b(?:[0-9a-fA-F]{5,40}|[0-9a-fA-F]{64})\\b";
     public static final String MIME_TORRENT = "application/x-bittorrent";
     public static final String MIME_TEXT_PLAIN = "text/plain";
     public static final String NEWLINE_PATTERN = "\\r\\n|\\r|\\n";
@@ -215,11 +218,13 @@ public class Utils {
     }
 
     /*
-     * Returns the link as "magnet:?xt=urn:btih:hash".
+     * Returns the link as "magnet:?xt=urn:btih:hash", or for a 64-hex
+     * BitTorrent v2 hash "magnet:?xt=urn:btmh:1220hash".
      */
 
     public static String normalizeMagnetHash(@NonNull String hash) {
-        return INFOHASH_PREFIX + hash;
+        String h = hash.trim();
+        return (h.length() == 64 ? INFOHASH_V2_PREFIX : INFOHASH_PREFIX) + h;
     }
 
     /*
@@ -257,7 +262,7 @@ public class Utils {
     }
 
     public static boolean isHash(@NonNull String hash) {
-        if (TextUtils.isEmpty(hash))
+        if (hash == null || hash.isEmpty())
             return false;
 
         Pattern pattern = Pattern.compile(HASH_PATTERN);

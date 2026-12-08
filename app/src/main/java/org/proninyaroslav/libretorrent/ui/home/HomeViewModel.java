@@ -32,6 +32,7 @@ import com.squareup.moshi.Moshi;
 import com.squareup.moshi.Types;
 import com.squareup.moshi.adapters.PolymorphicJsonAdapterFactory;
 
+import org.proninyaroslav.libretorrent.R;
 import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.filter.TorrentFilter;
 import org.proninyaroslav.libretorrent.core.filter.TorrentFilterCollection;
@@ -233,6 +234,29 @@ public class HomeViewModel extends AndroidViewModel {
 
     public void resumeAll() {
         engine.resumeAll();
+    }
+
+    /* SiteTorrent global pause flag (persisted), emits the current value first */
+    public Flowable<Boolean> observeGlobalPause() {
+        var settings = RepositoryHelper.getSettingsRepository(getApplication());
+        var key = getApplication().getString(R.string.pref_key_global_pause);
+        return settings.observeSettingsChanged()
+                .filter(key::equals)
+                .map((k) -> settings.globalPause())
+                .startWithItem(settings.globalPause())
+                .distinctUntilChanged();
+    }
+
+    public boolean isGlobalPause() {
+        return engine.isGlobalPause();
+    }
+
+    public void toggleGlobalPause() {
+        if (engine.isGlobalPause()) {
+            engine.resumeAll();
+        } else {
+            engine.pauseAll();
+        }
     }
 
     public Flowable<List<TagInfo>> observeTags() {

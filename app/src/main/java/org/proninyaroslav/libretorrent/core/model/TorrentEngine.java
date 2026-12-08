@@ -335,6 +335,7 @@ public class TorrentEngine {
                 .subscribeOn(Schedulers.io())
                 .subscribe((params) -> {
                     try {
+                        applyAutoStartPolicy(params);
                         session.addTorrent(params, removeFile);
 
                     } catch (Exception e) {
@@ -396,7 +397,20 @@ public class TorrentEngine {
         if (!isRunning())
             return null;
 
+        if (pref.globalPause())
+            params.addPaused = true;
+
         return session.addTorrent(params, removeFile);
+    }
+
+    /*
+     * Background adds (watch dir, RSS auto-download) have no add screen:
+     * they start only if "Start torrents automatically after adding" is on
+     * and global pause is off.
+     */
+    private void applyAutoStartPolicy(@NonNull AddTorrentParams params) {
+        if (pref.globalPause() || !pref.startTorrentsAfterAdd())
+            params.addPaused = true;
     }
 
     public Pair<MagnetInfo, Single<TorrentMetaInfo>> fetchMagnet(@NonNull String uri) throws Exception {
@@ -478,9 +492,13 @@ public class TorrentEngine {
                     if (task == null)
                         return;
                     try {
-                        if (task.isPaused())
+                        if (task.isPaused()) {
+                            // Starting a single torrent ends the global pause:
+                            // something is running again (FAB turns green).
+                            if (pref.globalPause())
+                                pref.globalPause(false);
                             task.resumeManually();
-                        else
+                        } else
                             task.pauseManually();
 
                     } catch (Exception e) {
@@ -636,7 +654,17 @@ public class TorrentEngine {
         return task.pieces();
     }
 
+    /*
+     * SiteTorrent global pause: Pause all / Resume all (FAB, notification)
+     * persist the global_pause flag. Each torrent's manual pause is stored in
+     * the database too, so paused torrents stay paused after a restart.
+     */
+    public boolean isGlobalPause() {
+        return pref.globalPause();
+    }
+
     public void pauseAll() {
+        pref.globalPause(true);
         disposables.add(Completable.fromRunnable(() -> {
                     if (isRunning())
                         session.pauseAllManually();
@@ -646,6 +674,7 @@ public class TorrentEngine {
     }
 
     public void resumeAll() {
+        pref.globalPause(false);
         disposables.add(Completable.fromRunnable(() -> {
                     if (isRunning())
                         session.resumeAllManually();
@@ -1207,6 +1236,7 @@ public class TorrentEngine {
             throw new FreeSpaceException();
         }
 
+        applyAutoStartPolicy(params);
         return addTorrentSync(params, false);
     }
 
@@ -1295,6 +1325,19 @@ public class TorrentEngine {
 
         @Override
         public void onTorrentLoaded(@NonNull String id) {
+            // SiteTorrent: global pause survives restarts even if Pause all
+            // was requested while the session was not running.
+            if (pref.globalPause()) {
+                disposables.add(Completable.fromRunnable(() -> {
+                            if (!isRunning())
+                                return;
+                            TorrentDownload task = session.getTask(id);
+                            if (task != null && !task.isPaused())
+                                task.pauseManually();
+
+                        }).subscribeOn(Schedulers.io())
+                        .subscribe());
+            }
             if (checkPauseTorrents()) {
                 disposables.add(Completable.fromRunnable(() -> {
                             if (!isRunning())

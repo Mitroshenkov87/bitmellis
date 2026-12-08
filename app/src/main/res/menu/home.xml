@@ -2,18 +2,23 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- SiteTorrent shell only (hidden upstream): Settings stays one tap
+         away in the top bar, RSS (rarely used) lives in the overflow. -->
     <item
-        android:id="@+id/pause_all_menu"
-        android:contentDescription="@string/pause_all"
-        android:icon="@drawable/ic_pause_24px"
-        android:title="@string/pause_all"
-        app:showAsAction="ifRoom" />
+        android:id="@+id/settings_menu"
+        android:contentDescription="@string/settings"
+        android:icon="@drawable/ic_settings_24px"
+        android:title="@string/settings"
+        android:visible="false"
+        app:showAsAction="always" />
 
     <item
-        android:id="@+id/resume_all_menu"
-        android:icon="@drawable/ic_play_arrow_24px"
-        android:title="@string/resume_all"
-        app:showAsAction="ifRoom" />
+        android:id="@+id/feeds_menu"
+        android:contentDescription="@string/feed"
+        android:icon="@drawable/ic_rss_feed_24px"
+        android:title="@string/feed"
+        android:visible="false"
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/log_menu"

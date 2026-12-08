@@ -36,6 +36,9 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 
+import android.content.res.ColorStateList;
+import androidx.core.content.ContextCompat;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.view.ContextThemeWrapper;
@@ -71,6 +74,7 @@ import org.proninyaroslav.libretorrent.core.model.TorrentInfoProvider;
 import org.proninyaroslav.libretorrent.core.model.data.SessionStats;
 import org.proninyaroslav.libretorrent.core.model.data.TorrentInfo;
 import org.proninyaroslav.libretorrent.core.model.data.TorrentListState;
+import org.proninyaroslav.libretorrent.core.model.data.TorrentStateCode;
 import org.proninyaroslav.libretorrent.core.model.data.entity.TagInfo;
 import org.proninyaroslav.libretorrent.core.sorting.BaseSorting;
 import org.proninyaroslav.libretorrent.core.sorting.TorrentSorting;
@@ -149,7 +153,13 @@ public class HomeFragment extends AbstractListDetailFragment {
         drawerBinding = HomeDrawerContentBinding.inflate(layoutInflater);
         var navBarFragment = activity.findNavBarFragment(this);
 
-        if (Utils.isLargeScreenDevice(activity)) {
+        if (Utils.isLargeScreenDevice(activity) && activity.hidesInnerNavigation()) {
+            // SiteTorrent shell: no inner rail, so the add FAB and the drawer
+            // button stay in the list pane (as on compact screens); the content
+            // reaches the bottom edge next to the shell's rail.
+            Utils.applyWindowInsets(binding.torrentList, WindowInsetsSide.BOTTOM | WindowInsetsSide.LEFT | WindowInsetsSide.RIGHT);
+            Utils.applyWindowInsets(binding.fabColumn, WindowInsetsSide.BOTTOM | WindowInsetsSide.RIGHT);
+        } else if (Utils.isLargeScreenDevice(activity)) {
             navRailHeaderBinding = MainNavRailHeaderBinding.inflate(getLayoutInflater());
             if (navBarFragment != null) {
                 navBarFragment.setNavRailHeaderView(navRailHeaderBinding.getRoot());
@@ -319,6 +329,8 @@ public class HomeFragment extends AbstractListDetailFragment {
             }
         });
         binding.searchBar.setOnMenuItemClickListener(this::onMenuItemClickListener);
+        initShellMenuItems();
+        initGlobalToggle();
 
         binding.contextualAppBar.setOnMenuItemClickListener(this::onContextualMenuItemClickListener);
         binding.contextualAppBar.setNavigationOnClickListener((v) -> finishContextualMode());
@@ -337,16 +349,114 @@ public class HomeFragment extends AbstractListDetailFragment {
         } else if (itemId == R.id.shutdown_app_menu) {
             viewModel.stopEngine();
             activity.finish();
-        } else if (itemId == R.id.pause_all_menu) {
-            viewModel.pauseAll();
-        } else if (itemId == R.id.resume_all_menu) {
-            viewModel.resumeAll();
+        } else if (itemId == R.id.settings_menu) {
+            var navBarFragment = activity.findNavBarFragment(this);
+            if (navBarFragment != null) {
+                navBarFragment.navigateTo(R.id.settings_nav);
+            }
+        } else if (itemId == R.id.feeds_menu) {
+            var navBarFragment = activity.findNavBarFragment(this);
+            if (navBarFragment != null) {
+                navBarFragment.navigateTo(R.id.feed_nav);
+            }
         } else if (itemId == R.id.log_menu) {
             var action = HomeFragmentDirections.actionOpenLog();
             NavHostFragment.findNavController(this).navigate(action);
         }
 
         return true;
+    }
+
+    /*
+     * Settings (top-bar gear) and RSS feeds (overflow) replace the inner
+     * navigation when the SiteTorrent shell hides it; upstream keeps them in
+     * its own bar/rail. Pause all / Resume all are replaced by the global
+     * toggle FAB (see subscribeGlobalToggle).
+     */
+    private void initShellMenuItems() {
+        var menu = binding.searchBar.getMenu();
+        boolean shell = activity.hidesInnerNavigation();
+        var settings = menu.findItem(R.id.settings_menu);
+        if (settings != null) {
+            settings.setVisible(shell);
+        }
+        var feeds = menu.findItem(R.id.feeds_menu);
+        if (feeds != null) {
+            feeds.setVisible(shell);
+        }
+    }
+
+    /*
+     * Global play/pause FAB. State comes from the persisted global_pause flag
+     * (survives rotation and restarts): running = green + pause icon,
+     * global pause = red + play icon. Hidden while the list is empty or a
+     * selection (contextual mode) is active.
+     */
+    private boolean hasTorrents = false;
+    private boolean globalPauseShown = false;
+
+    private void initGlobalToggle() {
+        var fab = binding.globalToggleFab;
+        // uiautomator sees the view id as resource-id ".../global_toggle_fab".
+        fab.setOnClickListener((v) -> {
+            // Optimistic update; the flag observer confirms it.
+            renderGlobalToggle(!globalPauseShown);
+            viewModel.toggleGlobalPause();
+        });
+        renderGlobalToggle(viewModel.isGlobalPause());
+        updateGlobalToggleVisibility();
+    }
+
+    private void renderGlobalToggle(boolean paused) {
+        if (binding == null) {
+            return;
+        }
+        globalPauseShown = paused;
+        var fab = binding.globalToggleFab;
+        fab.setImageResource(paused ? R.drawable.ic_play_arrow_24px : R.drawable.ic_pause_24px);
+        fab.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(activity,
+                paused ? R.color.global_toggle_paused : R.color.global_toggle_running)));
+        fab.setImageTintList(ColorStateList.valueOf(
+                ContextCompat.getColor(activity, R.color.global_toggle_icon)));
+        var desc = getString(paused
+                ? R.string.global_resume_all_torrents
+                : R.string.global_pause_all_torrents);
+        fab.setContentDescription(desc);
+        TooltipCompat.setTooltipText(fab, desc);
+    }
+
+    private void updateGlobalToggleVisibility() {
+        if (binding == null) {
+            return;
+        }
+        var fab = binding.globalToggleFab;
+        boolean selecting = activeSelectionTracker != null;
+        if (hasTorrents && !selecting) {
+            fab.show();
+        } else {
+            fab.hide();
+        }
+    }
+
+    private void subscribeGlobalToggle() {
+        disposables.add(viewModel.observeAllTorrentsInfo()
+                .subscribeOn(Schedulers.io())
+                .filter((state) -> state instanceof TorrentListState.Loaded)
+                .map((state) -> !((TorrentListState.Loaded) state).list().isEmpty())
+                .distinctUntilChanged()
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe((nonEmpty) -> {
+                            hasTorrents = nonEmpty;
+                            updateGlobalToggleVisibility();
+                        },
+                        (Throwable t) -> Log.e(TAG, "Getting torrent states error: " +
+                                Log.getStackTraceString(t))));
+        disposables.add(viewModel.observeGlobalPause()
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(this::renderGlobalToggle,
+                        (Throwable t) -> Log.e(TAG, "Global pause state error: " +
+                                Log.getStackTraceString(t))));
     }
 
     private void showAboutDialog() {
@@ -447,6 +557,7 @@ public class HomeFragment extends AbstractListDetailFragment {
             startContextualMode();
             setContextualAppBarTitle(tracker.getSelection().size());
             addTorrentFab.hide();
+            updateGlobalToggleVisibility();
         } else if (tracker == activeSelectionTracker) {
             var other = tracker == selectionTracker ? searchSelectionTracker : selectionTracker;
             if (other != null && other.hasSelection()) {
@@ -456,6 +567,7 @@ public class HomeFragment extends AbstractListDetailFragment {
                 activeSelectionTracker = null;
                 collapseContextualAppBar();
                 addTorrentFab.show();
+                updateGlobalToggleVisibility();
             }
         }
     }
@@ -497,6 +609,7 @@ public class HomeFragment extends AbstractListDetailFragment {
         }
 
         subscribeAdapter();
+        subscribeGlobalToggle();
         subscribeForceSortAndFilter();
         subscribeTorrentsDeleted();
         subscribeSessionStats();

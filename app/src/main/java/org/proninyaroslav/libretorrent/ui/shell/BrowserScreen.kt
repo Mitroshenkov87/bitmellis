@@ -17,7 +17,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -38,7 +48,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +75,16 @@ fun BrowserScreen() {
     val context = LocalContext.current
     var showHomePageDialog by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+    // Status bar on top plus display cutout / system bars on the sides (phone
+    // landscape puts the camera cutout at the left or right edge). Insets
+    // already consumed by the shell's navigation rail are not applied twice.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            )
+    ) {
         TabStrip()
         BrowserToolbar(onHomePageSettings = { showHomePageDialog = true })
         GeckoContainer(modifier = Modifier.fillMaxSize().weight(1f))
@@ -91,7 +109,9 @@ fun BrowserScreen() {
 private fun TabStrip() {
     val context = LocalContext.current
     LazyRow(
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier.fillMaxWidth().height(TabStripHeight),
+        contentPadding = PaddingValues(horizontal = ToolbarHorizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         itemsIndexed(BrowserStore.tabs, key = { _, tab -> tab.session.hashCode() }) { index, tab ->
@@ -144,7 +164,15 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
     val context = LocalContext.current
     val tab = BrowserStore.currentTab
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Fixed height: the 48dp icon buttons and the 48dp address field share
+        // one vertical centre in every orientation / size class.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ToolbarHeight)
+                .padding(horizontal = ToolbarHorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             IconButton(
                 onClick = { tab?.session?.goBack() },
                 enabled = tab?.canGoBack == true
@@ -230,22 +258,44 @@ private fun AddressBar(tab: BrowserTab?, modifier: Modifier = Modifier) {
     LaunchedEffect(pageUrl) {
         if (!focused) text = pageUrl
     }
-    TextField(
+    val textColor = MaterialTheme.colorScheme.onSurface
+    // BasicTextField: a Material TextField has a 56dp minimum height and an
+    // underline, which made the address bar taller than (and offset from)
+    // the 48dp toolbar buttons. This is a 48dp pill with the same centre.
+    BasicTextField(
         value = text,
         onValueChange = { text = it },
         modifier = modifier
             .padding(horizontal = 4.dp)
+            .height(48.dp)
             .onFocusChanged { focused = it.isFocused }
             .testTag("browser_address_bar"),
-        placeholder = {
-            Text(
-                text = stringResource(R.string.shell_browser_address_hint),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = textColor),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainerHighest,
+                        RoundedCornerShape(24.dp)
+                    )
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (text.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.shell_browser_address_hint),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                innerTextField()
+            }
+        },
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
             imeAction = ImeAction.Go
@@ -258,6 +308,10 @@ private fun AddressBar(tab: BrowserTab?, modifier: Modifier = Modifier) {
         )
     )
 }
+
+private val TabStripHeight = 48.dp
+private val ToolbarHeight = 56.dp
+private val ToolbarHorizontalPadding = 4.dp
 
 @Composable
 private fun GeckoContainer(modifier: Modifier = Modifier) {

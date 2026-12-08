@@ -9,13 +9,23 @@
 #                                -> 01b-shell, 01c-shell-portrait, 01d-shell-landscape
 #   b) open https://example.org  -> 02-site-<profile>.png
 #   c) add Big Buck Bunny        -> 03-add-screen, 03-added
+#      c2) the new torrent is listed PAUSED (no auto-start, "Start download"
+#      unchecked by default); the row's play button (pause_button) starts it
 #   d) wait for downloaded bytes -> 04-downloading
+#   d2) global play/pause FAB (id global_toggle_fab): green "Pause all
+#      torrents" while running -> tap -> red "Resume all torrents", row
+#      paused -> tap -> running again -> 04b-global-running, 04c-global-paused
 #   e) play while downloading    -> 05-playing, 05c-player-landscape
 #      (stream server, started right after the first bytes arrived)
 #   g) pause torrent (while still downloading), then resume -> 07-paused
-#   f) rotate shell              -> 06-landscape, 06b-portrait
+#   f) rotate shell              -> 06-landscape, 06b-portrait,
+#      06c-downloads-landscape (torrent in the list), 06d-site-landscape;
+#      Settings reachable from the torrent list's top bar (gear, id settings_menu)
 #   h) wait for completion, Library lists the file, play it from there
 #                                -> 05b-library, 05d-library-playing
+#   i) BitTorrent v2: a synthetic v2-only (urn:btmh) and a hybrid (btih+btmh)
+#      magnet open the add screen (native libtorrent 2.0 parse), not added
+#                                -> 08-v2-magnet, 08b-hybrid-magnet
 #   logcat + crash scan
 #
 # Before every step the script checks that our package owns the foreground
@@ -771,6 +781,9 @@ PY
 
 ADD_Q='id:add_button || text:Add'
 ROW_Q="id:name && contains:${TORRENT_NAME_RE}"
+# Row play/pause button (content-desc "Pause"/"Resume").
+PAUSE_Q="id:pause_button && text:Pause"
+RESUMED_Q="id:pause_button && text:Resume"
 
 # Logcat lines of the app's torrent-intent route (Log tag SiteTorrentIntent).
 intent_trace() {
@@ -871,6 +884,36 @@ step_c() {
   else
     shot 03-added
     record "c) add torrent" FAIL "tapped Add via ${how} but no '${TORRENT_NAME_RE}' row in shell Downloads"
+    return 1
+  fi
+  start_added_torrent
+}
+
+# c2) No auto-start: the new row shows its play button ("Resume") and is not
+# downloading; tapping it starts the torrent (button turns into "Pause").
+start_added_torrent() {
+  local st end ok=0
+  sleep 2
+  dump_ui; st="$(row_status)"
+  if find_node "${RESUMED_Q}" > /dev/null; then
+    record "c2) added paused" PASS "new torrent waits for the user (row button 'Resume'); row: ${st:0:160}"
+  elif find_node "${PAUSE_Q}" > /dev/null; then
+    record "c2) added paused" FAIL "torrent started on its own after adding (row button 'Pause'); row: ${st:0:160}"
+    return 0
+  else
+    record "c2) added paused" FAIL "row play/pause button (id:pause_button) not found; row: ${st:0:160}"
+    return 1
+  fi
+  tap_node "${RESUMED_Q}" || { record "c3) start from row" FAIL "row play button disappeared before tap"; return 1; }
+  end=$((SECONDS + 15))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    if ui_has "${PAUSE_Q}"; then ok=1; break; fi
+    sleep 2
+  done
+  if [ "${ok}" -eq 1 ]; then
+    record "c3) start from row" PASS "row play button started the torrent (now 'Pause')"
+  else
+    record "c3) start from row" FAIL "tapped the row play button, row did not switch to 'Pause': $(row_status | cut -c1-160)"
   fi
 }
 step_c
@@ -919,6 +962,65 @@ step_d() {
   fi
 }
 step_d
+
+# ---------------------------------------------------------------------------
+# d2) global play/pause FAB next to "+": running = green + pause icon
+#     ("Pause all torrents"), global pause = red + play icon ("Resume all
+#     torrents"). Colour is checked via the screenshots; the state via the
+#     content-desc and the row button.
+# ---------------------------------------------------------------------------
+GLOBAL_Q='id:global_toggle_fab || tag:global_toggle_fab'
+GLOBAL_RUNNING_Q='id:global_toggle_fab && text:Pause all torrents'
+GLOBAL_PAUSED_Q='id:global_toggle_fab && text:Resume all torrents'
+
+wait_ui() { # wait_ui <query> <seconds> (no dialog handling, short polls)
+  local end=$((SECONDS + $2))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    ui_has "$1" && return 0
+    sleep 2
+  done
+  return 1
+}
+
+step_d2() {
+  ensure_app "d2) global toggle" || { record "d2) global toggle" FAIL "skipped: app not healthy"; return 1; }
+  to_torrent_list || true
+  if ! wait_ui "${GLOBAL_Q}" 10; then
+    shot 04b-global-running
+    record "d2) global toggle" FAIL "global FAB (id:global_toggle_fab) not shown with a torrent in the list"
+    return 1
+  fi
+  if ! ui_has "${GLOBAL_RUNNING_Q}"; then
+    shot 04b-global-running
+    record "d2) global toggle" FAIL "global FAB not in the running state ('Pause all torrents'): $(id_texts global_toggle_fab | head -n 1)"
+    # Leave it running for the next steps.
+    ui_has "${GLOBAL_PAUSED_Q}" && tap_node "${GLOBAL_PAUSED_Q}" && sleep 3
+    return 1
+  fi
+  shot 04b-global-running
+  tap_node "${GLOBAL_RUNNING_Q}"
+  if wait_ui "${GLOBAL_PAUSED_Q}" 10 && wait_ui "${RESUMED_Q}" 15; then
+    shot 04c-global-paused
+    record "d2) global pause" PASS "FAB -> 'Resume all torrents' (red/play), row paused ('Resume')"
+  else
+    shot 04c-global-paused
+    record "d2) global pause" FAIL "after tapping the FAB: $(id_texts global_toggle_fab | head -n 1); row: $(row_status | cut -c1-140)"
+  fi
+  if ui_has "${GLOBAL_PAUSED_Q}"; then
+    tap_node "${GLOBAL_PAUSED_Q}"
+    if wait_ui "${GLOBAL_RUNNING_Q}" 10 && wait_ui "${PAUSE_Q}" 15; then
+      record "d2) global resume" PASS "FAB -> 'Pause all torrents' (green/pause), row running ('Pause')"
+    else
+      record "d2) global resume" FAIL "after tapping again: $(id_texts global_toggle_fab | head -n 1); row: $(row_status | cut -c1-140)"
+    fi
+  else
+    record "d2) global resume" FAIL "FAB not in the paused state, resume not tested"
+  fi
+  # Make sure the torrent keeps downloading for e)/g)/h).
+  ui_has "${RESUMED_Q}" && tap_node "${RESUMED_Q}" && sleep 2
+  ensure_app "d2) global toggle (after)" || true
+}
+step_d2
 
 # ---------------------------------------------------------------------------
 # e) play while downloading (right after the first bytes arrived)
@@ -1095,9 +1197,6 @@ step_e
 # g) pause the torrent (while it is still downloading, if possible), then
 #    resume it so it can finish for the Library step
 # ---------------------------------------------------------------------------
-PAUSE_Q="id:pause_button && text:Pause"
-RESUMED_Q="id:pause_button && text:Resume"
-
 step_g() {
   local st before
   [ "${PLAYER_OPEN}" -eq 1 ] && close_player
@@ -1142,6 +1241,36 @@ step_g
 # ---------------------------------------------------------------------------
 # f) rotate the shell to landscape and portrait
 # ---------------------------------------------------------------------------
+# landscape_shot <section> <name>: open a shell section, rotate to
+# landscape, wait 2s, screenshot, rotate back (natural orientation).
+landscape_shot() {
+  go_section "$1" > /dev/null 2>&1 || log "landscape_shot: section $1 not selected"
+  sleep 1
+  set_orientation landscape
+  sleep 2
+  shot "$2"
+  set_orientation natural
+}
+
+# The torrent list has no floating RSS/Settings buttons any more: Settings is
+# a gear in its top bar (menu item settings_menu), RSS is in its overflow.
+SETTINGS_Q='id:settings_menu || text:Settings && in:search_bar'
+check_settings_reachable() {
+  to_torrent_list || true
+  if ! tap_node "${SETTINGS_Q}"; then
+    record "f) settings" WARN "Settings gear (id:settings_menu) not found in the Downloads top bar"
+    return 1
+  fi
+  sleep 3
+  if ui_has "text:Settings" && ! ui_has "id:search_bar"; then
+    record "f) settings" PASS "Settings opened from the Downloads top bar"
+  else
+    record "f) settings" WARN "tapped the Settings gear, settings screen not confirmed (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
+  fi
+  ash input keyevent KEYCODE_BACK; sleep 2
+  to_torrent_list > /dev/null 2>&1 || true
+}
+
 step_f() {
   local problem
   ensure_app "f) rotate" || { record "f) rotate" FAIL "skipped: app not healthy"; return 1; }
@@ -1150,6 +1279,9 @@ step_f() {
   set_orientation portrait
   shot 06b-portrait
   set_orientation natural
+  # Before/after comparison of the landscape toolbars (fix6).
+  landscape_shot Downloads 06c-downloads-landscape
+  landscape_shot Site 06d-site-landscape
   problem="$(health_problem)"
   case "${problem}" in
     "") record "f) rotate" PASS "MainShellActivity healthy after landscape + portrait" ;;
@@ -1159,6 +1291,7 @@ step_f() {
       ;;
     *) record "f) rotate" FAIL "after rotation: ${problem}" ;;
   esac
+  [ -z "${problem}" ] && check_settings_reachable
 }
 step_f
 
@@ -1216,5 +1349,42 @@ step_h() {
   close_player || true
 }
 step_h
+
+# ---------------------------------------------------------------------------
+# i) BitTorrent v2 (BEP 52) magnets: v2-only and hybrid reach the add screen.
+#    Synthetic hashes (no swarm); the add screen is left with Back.
+# ---------------------------------------------------------------------------
+V2_HASH="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+V1_HASH="$(head -c 20 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+V2B_HASH="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+
+probe_magnet() { # probe_magnet <label> <magnet> <dn> <shot>
+  local label="$1" uri="$2" dn="$3" name="$4"
+  ensure_app "${label}" || { record "${label}" FAIL "skipped: app not healthy"; return 1; }
+  go_section Downloads > /dev/null 2>&1 || true
+  if open_add_screen "${uri}"; then
+    sleep 2
+    shot "${name}"
+    if ui_has "contains:${dn}"; then
+      record "${label}" PASS "add screen shows '${dn}'"
+    else
+      record "${label}" WARN "add screen reached, name '${dn}' not visible (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-160))"
+    fi
+    ash input keyevent KEYCODE_BACK; sleep 2
+    ui_has "${ADD_Q}" && { ash input keyevent KEYCODE_BACK; sleep 2; }
+  else
+    shot "${name}"
+    record "${label}" FAIL "add screen not reached for ${uri:0:90}; trace: $(intent_trace 6)"
+  fi
+}
+
+step_i() {
+  probe_magnet "i) v2-only magnet" \
+    "magnet:?xt=urn:btmh:1220${V2_HASH}&dn=sitetorrent-v2-probe" sitetorrent-v2-probe 08-v2-magnet
+  probe_magnet "i) hybrid magnet" \
+    "magnet:?xt=urn:btih:${V1_HASH}&xt=urn:btmh:1220${V2B_HASH}&dn=sitetorrent-hybrid-probe" \
+    sitetorrent-hybrid-probe 08b-hybrid-magnet
+}
+step_i
 
 finish

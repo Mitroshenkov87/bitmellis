@@ -73,6 +73,8 @@ public class SettingsRepositoryImpl implements SettingsRepository {
         static final boolean foregroundNotifyCombinedPauseButton = false;
         /* Behavior settings */
         static final boolean autostart = false;
+        static final boolean startTorrentsAfterAdd = false;
+        static final boolean globalPause = false;
         static final boolean keepAlive = true;
         static final boolean shutdownDownloadsComplete = false;
         static final boolean cpuDoNotSleep = false;
@@ -504,6 +506,32 @@ public class SettingsRepositoryImpl implements SettingsRepository {
     public void autostart(boolean val) {
         pref.edit()
                 .putBoolean(appContext.getString(R.string.pref_key_autostart), val)
+                .apply();
+    }
+
+    @Override
+    public boolean startTorrentsAfterAdd() {
+        return pref.getBoolean(appContext.getString(R.string.pref_key_start_torrents_after_add),
+                Default.startTorrentsAfterAdd);
+    }
+
+    @Override
+    public void startTorrentsAfterAdd(boolean val) {
+        pref.edit()
+                .putBoolean(appContext.getString(R.string.pref_key_start_torrents_after_add), val)
+                .apply();
+    }
+
+    @Override
+    public boolean globalPause() {
+        return pref.getBoolean(appContext.getString(R.string.pref_key_global_pause),
+                Default.globalPause);
+    }
+
+    @Override
+    public void globalPause(boolean val) {
+        pref.edit()
+                .putBoolean(appContext.getString(R.string.pref_key_global_pause), val)
                 .apply();
     }
 

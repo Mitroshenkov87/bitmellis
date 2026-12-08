@@ -47,6 +47,7 @@ import com.google.android.material.snackbar.Snackbar;
 
 import org.proninyaroslav.libretorrent.BR;
 import org.proninyaroslav.libretorrent.R;
+import org.proninyaroslav.libretorrent.core.RepositoryHelper;
 import org.proninyaroslav.libretorrent.core.exception.DecodeException;
 import org.proninyaroslav.libretorrent.core.exception.FetchLinkException;
 import org.proninyaroslav.libretorrent.core.exception.FreeSpaceException;
@@ -110,24 +111,29 @@ public class AddTorrentFragment extends Fragment {
         viewModel = provider.get(AddTorrentViewModel.class);
         localPref = PreferenceManager.getDefaultSharedPreferences(activity);
 
-        fillMutableParams();
+        fillMutableParams(savedInstanceState == null);
         initLayout();
         observeDecodeState();
     }
 
-    private void fillMutableParams() {
+    private void fillMutableParams(boolean firstShow) {
         viewModel.mutableParams.setSequentialDownload(
                 localPref.getBoolean(
                         getString(R.string.add_torrent_sequential_download),
                         false
                 )
         );
-        viewModel.mutableParams.setStartAfterAdd(
-                localPref.getBoolean(
-                        getString(R.string.add_torrent_start_after_add),
-                        true
-                )
-        );
+        // SiteTorrent: torrents never start on their own. "Start download" is
+        // preselected only if Settings > Behavior > "Start torrents
+        // automatically after adding" is on and global pause is off; the
+        // per-screen toggle is not remembered.
+        // (Only on first show: a rotation keeps the user's choice.)
+        if (firstShow) {
+            var settings = RepositoryHelper.getSettingsRepository(activity.getApplicationContext());
+            viewModel.mutableParams.setStartAfterAdd(
+                    settings.startTorrentsAfterAdd() && !settings.globalPause()
+            );
+        }
         viewModel.mutableParams.setIgnoreFreeSpace(
                 localPref.getBoolean(
                         getString(R.string.add_torrent_ignore_free_space),
@@ -178,13 +184,6 @@ public class AddTorrentFragment extends Fragment {
                                 .putBoolean(
                                         getString(R.string.add_torrent_sequential_download),
                                         viewModel.mutableParams.isSequentialDownload()
-                                )
-                                .apply();
-                    } else if (propertyId == BR.startAfterAdd) {
-                        localPref.edit()
-                                .putBoolean(
-                                        getString(R.string.add_torrent_start_after_add),
-                                        viewModel.mutableParams.isStartAfterAdd()
                                 )
                                 .apply();
                     } else if (propertyId == BR.ignoreFreeSpace) {

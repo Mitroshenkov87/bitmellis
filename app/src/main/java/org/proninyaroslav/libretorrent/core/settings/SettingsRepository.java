@@ -99,6 +99,16 @@ public interface SettingsRepository
 
     void autostart(boolean val);
 
+    /* SiteTorrent: "Start download" preselected on the add screen (default off) */
+    boolean startTorrentsAfterAdd();
+
+    void startTorrentsAfterAdd(boolean val);
+
+    /* SiteTorrent: global pause toggle (FAB); persisted across restarts */
+    boolean globalPause();
+
+    void globalPause(boolean val);
+
     boolean keepAlive();
 
     void keepAlive(boolean val);

@@ -69,6 +69,13 @@ public class BehaviorSettingsFragment extends CustomPreferenceFragment
 
         pref = RepositoryHelper.getSettingsRepository(activity.getApplicationContext());
 
+        String keyStartAfterAdd = getString(R.string.pref_key_start_torrents_after_add);
+        SwitchPreferenceCompat startAfterAdd = findPreference(keyStartAfterAdd);
+        if (startAfterAdd != null) {
+            startAfterAdd.setChecked(pref.startTorrentsAfterAdd());
+            bindOnPreferenceChangeListener(startAfterAdd);
+        }
+
         String keyAutostart = getString(R.string.pref_key_autostart);
         SwitchPreferenceCompat autostart = findPreference(keyAutostart);
         if (autostart != null) {
@@ -168,7 +175,10 @@ public class BehaviorSettingsFragment extends CustomPreferenceFragment
 
     @Override
     public boolean onPreferenceChange(final Preference preference, Object newValue) {
-        if (preference.getKey().equals(getString(R.string.pref_key_autostart))) {
+        if (preference.getKey().equals(getString(R.string.pref_key_start_torrents_after_add))) {
+            pref.startTorrentsAfterAdd((boolean) newValue);
+
+        } else if (preference.getKey().equals(getString(R.string.pref_key_autostart))) {
             Utils.enableBootReceiver(activity, (boolean) newValue);
             pref.autostart((boolean) newValue);
 

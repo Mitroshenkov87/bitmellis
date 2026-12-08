@@ -99,6 +99,16 @@ public class MainActivity extends ThemeActivity {
     public void onInnerNavDestinationChanged(@IdRes int destinationId) {
     }
 
+    /**
+     * True if an outer shell provides the app's primary navigation (SiteTorrent
+     * shell). LibreTorrent's own Torrents/RSS/Settings bar and rail are then
+     * hidden in every size class; the torrent list offers Settings (top bar)
+     * and RSS feeds (overflow menu) instead, and Settings/RSS show an up arrow.
+     */
+    public boolean hidesInnerNavigation() {
+        return false;
+    }
+
     @Nullable
     public NavBarFragment findNavBarFragment(@NonNull Fragment fragment) {
         var currentFragment = fragment;

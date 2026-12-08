@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.PreferenceScreen;
 
+import org.proninyaroslav.libretorrent.MainActivity;
 import org.proninyaroslav.libretorrent.R;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.databinding.FragmentPreferenceBinding;
@@ -85,6 +86,13 @@ public class SettingsHeaderFragment extends CustomPreferenceFragment {
 
         if (activity == null) {
             activity = (AppCompatActivity) requireActivity();
+        }
+        // SiteTorrent shell: Settings is opened from the torrent list's top
+        // bar (no inner navigation), so give it a way back besides system back.
+        if (activity instanceof MainActivity main && main.hidesInnerNavigation()) {
+            binding.appBar.setNavigationIcon(R.drawable.abc_ic_ab_back_material);
+            binding.appBar.setNavigationOnClickListener((v) ->
+                    activity.getOnBackPressedDispatcher().onBackPressed());
         }
 
         for (var i = 0; i < getPreferenceScreen().getPreferenceCount(); i++) {

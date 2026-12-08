@@ -37,6 +37,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
+import androidx.navigation.NavGraph;
 import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
@@ -120,9 +121,20 @@ public class NavBarFragment extends Fragment {
         var options = new NavOptions.Builder()
                 .setLaunchSingleTop(true)
                 .setRestoreState(true)
-                .setPopUpTo(navController.getGraph().getStartDestinationId(), false, true)
+                // Like NavigationUI: pop up to the start *destination*
+                // (homeFragment), not the nested start graph (home_nav), so
+                // the torrent list stays on the back stack under Settings/RSS.
+                .setPopUpTo(NavGraph.findStartDestination(navController.getGraph()).getId(), false, true)
                 .build();
         navController.navigate(destId, null, options);
+    }
+
+    /** Returns to the torrent list (start destination) if another top-level screen is open. */
+    public void popToStart() {
+        if (navController == null) {
+            return;
+        }
+        navController.popBackStack(NavGraph.findStartDestination(navController.getGraph()).getId(), false);
     }
 
     @Override
@@ -172,6 +184,17 @@ public class NavBarFragment extends Fragment {
         }
         if (bottomNav != null) {
             NavigationUI.setupWithNavController(bottomNav, navController);
+        }
+        if (activity.hidesInnerNavigation()) {
+            // The shell's navigation suite is the only navigation: hide the
+            // inner bar (compact layouts) and rail (layout-sw600dp-land,
+            // layout-large-port) so it is never duplicated or shifts content.
+            if (navRail != null) {
+                navRail.setVisibility(View.GONE);
+            }
+            if (bottomNav != null) {
+                bottomNav.setVisibility(View.GONE);
+            }
         }
 
         activity.getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), new OnBackPressedCallback(true) {

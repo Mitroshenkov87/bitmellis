@@ -154,4 +154,10 @@
     <color name="colorOnOk_highContrast">#FFFFFF</color>
     <color name="colorOkContainer_highContrast">#B1F1C1</color>
     <color name="colorOnOkContainer_highContrast">#12512E</color>
+
+    <!-- SiteTorrent global play/pause FAB: Material Green 800 / Red 800 with a
+         white icon (contrast >= 4.5:1), readable on dark and light surfaces. -->
+    <color name="global_toggle_running">#FF2E7D32</color>
+    <color name="global_toggle_paused">#FFC62828</color>
+    <color name="global_toggle_icon">#FFFFFFFF</color>
 </resources>

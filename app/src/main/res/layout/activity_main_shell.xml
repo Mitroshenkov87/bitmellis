@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SiteTorrent shell: an adaptive Compose root (NavigationSuiteScaffold with a
      bottom bar on compact width / navigation rail on larger widths) hosts the
-     section content. The View-based content (LibreTorrent's navigation host
-     plus the Downloads-section actions) lives in shell_content_host; the
+     section content. The View-based content (LibreTorrent's navigation host;
+     no overlays - Settings/RSS live in the torrent list's top bar) lives in
+     shell_content_host; the
      activity moves it into a detached FrameLayout holder during onCreate
      (before the window is attached, so the move is a plain array edit) and
      the scaffold's AndroidView hosts that holder. It stays in the
@@ -25,14 +26,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             app:navGraph="@navigation/main_graph" />
-
-        <!-- Downloads-section actions (Feeds / Settings), top-right overlay. -->
-        <androidx.compose.ui.platform.ComposeView
-            android:id="@+id/shell_section_actions"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:visibility="gone" />
     </FrameLayout>
 
     <!-- Adaptive shell root: navigation suite + Site/Library sections + mini player. -->

@@ -122,6 +122,9 @@ public class TorrentService extends Service {
         Log.i(TAG, "Start " + TAG);
 
         makeForegroundNotify();
+        // The notification's combined pause button follows the persisted
+        // global pause flag (same state as the Downloads FAB).
+        combinedPauseButtonState.onNext(pref.globalPause());
         subscribeCombinedPauseButtonState();
         setFilterAndSorting();
         subscribeForceSortAndFilter();
@@ -233,13 +236,13 @@ public class TorrentService extends Service {
                 engine.resumeAll();
                 break;
             case NotificationReceiver.NOTIFY_ACTION_PAUSE_RESUME_ALL:
-                boolean paused = combinedPauseButtonState.getValue();
+                boolean paused = engine.isGlobalPause();
                 if (paused) {
                     engine.resumeAll();
                 } else {
                     engine.pauseAll();
                 }
-                combinedPauseButtonState.onNext(!paused);
+                // combinedPauseButtonState follows the flag (handleSettingsChanged)
                 break;
         }
     }
@@ -274,7 +277,12 @@ public class TorrentService extends Service {
     };
 
     private void handleSettingsChanged(String key) {
-        if (key.equals(getString(R.string.pref_key_cpu_do_not_sleep))) {
+        if (key.equals(getString(R.string.pref_key_global_pause))) {
+            boolean paused = pref.globalPause();
+            if (!Boolean.valueOf(paused).equals(combinedPauseButtonState.getValue())) {
+                combinedPauseButtonState.onNext(paused);
+            }
+        } else if (key.equals(getString(R.string.pref_key_cpu_do_not_sleep))) {
             setKeepCpuAwake(pref.cpuDoNotSleep());
         } else if (key.equals(getString(R.string.pref_key_foreground_notify_status_filter)) ||
                 key.equals(getString(R.string.pref_key_foreground_notify_sorting))) {

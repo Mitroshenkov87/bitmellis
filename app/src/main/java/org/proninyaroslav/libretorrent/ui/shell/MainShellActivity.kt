@@ -20,18 +20,12 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.RssFeed
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -43,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -52,11 +45,8 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
 import androidx.navigation.fragment.NavHostFragment
 import org.proninyaroslav.libretorrent.MainActivity
 import org.proninyaroslav.libretorrent.R
@@ -78,7 +68,7 @@ private enum class ShellTab { SITE, DOWNLOADS, LIBRARY }
  * Extends [MainActivity] and reuses its whole navigation host (root nav graph)
  * for the Downloads section, so the torrent list, add-torrent flow, settings
  * and all other existing screens work unchanged. The View-based content
- * (nav host + Downloads-section actions) is inflated by [getContentViewLayout]
+ * (the nav host) is inflated by [getContentViewLayout]
  * and moved into a detached holder in `onCreate` (before the window attaches,
  * so no view is ever removed during a traversal); the scaffold's AndroidView
  * simply hosts that holder.
@@ -94,7 +84,6 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     private val innerDestIsHome = mutableStateOf(true)
     private lateinit var contentHolder: FrameLayout
     private lateinit var navHostContainer: View
-    private lateinit var sectionActions: ComposeView
     // True while a torrent-flow intent is being handled: the first-run
     // home-page dialog must not cover the add-torrent screen.
     private val torrentIntentActive = mutableStateOf(false)
@@ -139,7 +128,6 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
         val contentHost = findViewById<View>(R.id.shell_content_host)
         navHostContainer = findViewById(R.id.nav_host_fragment)
-        sectionActions = findViewById(R.id.shell_section_actions)
         val shellRoot = findViewById<ComposeView>(R.id.shell_root)
         val playerOverlay = findViewById<ComposeView>(R.id.player_overlay)
 
@@ -192,34 +180,13 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                 }
             }
         }
-        sectionActions.setContent {
-            SiteTorrentTheme {
-                DownloadsSectionActions(
-                    modifier = Modifier.exposeTestTags(),
-                    onFeeds = { findCurrentNavBarFragment()?.navigateTo(R.id.feed_nav) },
-                    onSettings = { findCurrentNavBarFragment()?.navigateTo(R.id.settings_nav) }
-                )
-            }
-        }
         updateSectionVisibility()
 
-        // LibreTorrent's inner bottom bar (Torrents / RSS / Settings) is hidden:
-        // the shell suite is the only navigation; Feeds and Settings move to
-        // labelled buttons in the Downloads section (shell_section_actions).
-        supportFragmentManager.registerFragmentLifecycleCallbacks(
-            object : FragmentManager.FragmentLifecycleCallbacks() {
-                override fun onFragmentViewCreated(
-                    fm: FragmentManager,
-                    fragment: Fragment,
-                    view: View,
-                    savedInstanceState: Bundle?
-                ) {
-                    if (fragment is NavBarFragment) {
-                        view.findViewById<View>(R.id.bottom_navigation)?.visibility = View.GONE
-                    }
-                }
-            }, true
-        )
+        // LibreTorrent's inner Torrents/RSS/Settings bar (compact) and rail
+        // (sw600dp-land / large-port) are hidden by NavBarFragment because
+        // hidesInnerNavigation() is true: the shell suite is the only
+        // navigation. Settings is a gear in the torrent list's top bar, RSS is
+        // in its overflow menu (HomeFragment.initShellMenuItems).
 
         // Runs only when NavBarFragment's own callback is not active; the common
         // path goes through onBackPressedIntercept() below.
@@ -292,9 +259,10 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         }
     }
 
+    override fun hidesInnerNavigation(): Boolean = true
+
     override fun onInnerNavDestinationChanged(destinationId: Int) {
         innerDestIsHome.value = destinationId == R.id.homeFragment
-        updateSectionVisibility()
     }
 
     /** Plays a torrent stream URL (local stream server) in the in-app player. */
@@ -315,6 +283,13 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     private fun currentTab(): ShellTab = tabState?.value ?: ShellTab.SITE
 
     private fun selectShellTab(tab: ShellTab) {
+        // Re-selecting Downloads while Settings / RSS is open returns to the
+        // torrent list (the usual "tap the current tab to go to its top").
+        if (tab == ShellTab.DOWNLOADS && currentTab() == ShellTab.DOWNLOADS &&
+            !innerDestIsHome.value
+        ) {
+            findCurrentNavBarFragment()?.popToStart()
+        }
         tabState?.value = tab
         updateSectionVisibility()
     }
@@ -323,10 +298,6 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         if (!::navHostContainer.isInitialized) return
         val downloads = currentTab() == ShellTab.DOWNLOADS
         navHostContainer.visibility = if (downloads) View.VISIBLE else View.GONE
-        // Feeds/Settings shortcuts only on the torrent list; deeper screens
-        // (details, settings, feeds) have their own toolbars at the top.
-        sectionActions.visibility =
-            if (downloads && innerDestIsHome.value) View.VISIBLE else View.GONE
     }
 
     override fun onMagnetLink(uri: Uri) {
@@ -426,8 +397,8 @@ private fun ShellScaffold(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                // LibreTorrent's View-based content (Downloads nav host and the
-                // section-actions overlay), moved into this detached holder by
+                // LibreTorrent's View-based content (Downloads nav host), moved
+                // into this detached holder by
                 // the activity before the window was attached. The factory
                 // only returns the holder — it never re-parents views.
                 AndroidView(
@@ -442,38 +413,6 @@ private fun ShellScaffold(
                 }
             }
             MiniPlayerBar()
-        }
-    }
-}
-
-@Composable
-private fun DownloadsSectionActions(
-    modifier: Modifier = Modifier,
-    onFeeds: () -> Unit,
-    onSettings: () -> Unit
-) {
-    Row(
-        modifier = modifier.statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        FilledTonalButton(onClick = onFeeds) {
-            Icon(
-                Icons.Filled.RssFeed,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-            Text(stringResource(R.string.feed))
-        }
-        FilledTonalButton(
-            onClick = onSettings,
-            modifier = Modifier.padding(start = 8.dp)
-        ) {
-            Icon(
-                Icons.Filled.Settings,
-                contentDescription = null,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-            Text(stringResource(R.string.settings))
         }
     }
 }

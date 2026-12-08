@@ -483,6 +483,10 @@
     <string name="pref_foreground_notify_combined_pause_button_title">Combined pause button</string>
     <string name="pref_foreground_notify_combined_pause_button_summary">Combines two buttons: pause all and resume all. The button will work like a switcher. Warning: the button state is not affected by manual pause/resume of the torrent.</string>
     <!-- Behavior settings -->
+    <string name="pref_start_torrents_after_add_title">Start torrents automatically after adding</string>
+    <string name="pref_start_torrents_after_add_summary">Preselect \"Start download\" on the add screen. When off, new torrents wait in the list until you start them.</string>
+    <string name="global_pause_all_torrents">Pause all torrents</string>
+    <string name="global_resume_all_torrents">Resume all torrents</string>
     <string name="pref_autostart_title">Auto-start</string>
     <string name="pref_autostart_summary">Run the app upon starting the device.</string>
     <!-- A synonym for word "unmetered" - unlimited-->

@@ -266,6 +266,13 @@ public class FeedFragment extends AbstractListDetailFragment {
         binding.addChannel.setOnClickListener((v) -> showAddFeedDialog(null));
 
         binding.appBar.setOnMenuItemClickListener(this::onMenuItemClickListener);
+        // SiteTorrent shell: RSS is opened from the torrent list's overflow
+        // (no inner navigation), so give it a way back besides system back.
+        if (activity.hidesInnerNavigation()) {
+            binding.appBar.setNavigationIcon(R.drawable.abc_ic_ab_back_material);
+            binding.appBar.setNavigationOnClickListener((v) ->
+                    activity.getOnBackPressedDispatcher().onBackPressed());
+        }
 
         var args = FeedFragmentArgs.fromBundle(getArguments());
         if (args.getUri() != null) {
