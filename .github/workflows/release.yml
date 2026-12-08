@@ -68,6 +68,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Download APKs
         uses: actions/download-artifact@v8
         with:
@@ -82,12 +85,30 @@ jobs:
           sha256sum ./*.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Extract release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          awk -v version="${version}" '
+            BEGIN { header = "## [" version "] - "; found = 0 }
+            index($0, header) == 1 { found = 1; print; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > dist/release-notes.md
+          if [ ! -s dist/release-notes.md ]; then
+            echo "No CHANGELOG.md section found for ${version}" >&2
+            exit 1
+          fi
+
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
           name: BitMellis ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          generate_release_notes: true
+          body_path: dist/release-notes.md
+          generate_release_notes: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: |

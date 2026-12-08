@@ -152,6 +152,17 @@ public class HomeFragment extends AbstractListDetailFragment {
         binding = FragmentHomeBinding.inflate(layoutInflater, viewGroup, false);
         drawerBinding = HomeDrawerContentBinding.inflate(layoutInflater);
         var navBarFragment = activity.findNavBarFragment(this);
+        var configuration = getResources().getConfiguration();
+        if (activity.hidesInnerNavigation()
+                && configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                && configuration.smallestScreenWidthDp < 600) {
+            binding.torrentList.setPaddingRelative(
+                    binding.torrentList.getPaddingStart(),
+                    binding.torrentList.getPaddingTop(),
+                    getResources().getDimensionPixelSize(R.dimen.list_landscape_fab_end_padding),
+                    binding.torrentList.getPaddingBottom()
+            );
+        }
 
         if (Utils.isLargeScreenDevice(activity) && activity.hidesInnerNavigation()) {
             // BitMellis shell: no inner rail, so the add FAB and the drawer

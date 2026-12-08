@@ -22,4 +22,5 @@
     <dimen name="list_fab_padding">72dp</dimen>
     <!-- add FAB (56) + small global toggle FAB (40) + gaps -->
     <dimen name="list_two_fab_padding">144dp</dimen>
+    <dimen name="list_landscape_fab_end_padding">96dp</dimen>
 </resources>

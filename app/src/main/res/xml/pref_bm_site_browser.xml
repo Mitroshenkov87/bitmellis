@@ -46,7 +46,7 @@
             app:singleLineTitle="false" />
 
         <Preference
-            android:icon="@drawable/ic_bm_public_24px"
+            android:icon="@drawable/ic_bm_signal_status_24px"
             android:key="@string/pref_key_site_tor_status"
             android:persistent="false"
             android:selectable="false"
@@ -56,7 +56,7 @@
 
         <Preference
             android:enabled="false"
-            android:icon="@drawable/ic_bm_tune_24px"
+            android:icon="@drawable/ic_bm_person_refresh_24px"
             android:key="@string/pref_key_site_tor_new_identity"
             android:persistent="false"
             android:summary="@string/tor_new_identity_summary"
@@ -64,7 +64,7 @@
             app:singleLineTitle="false" />
 
         <Preference
-            android:icon="@drawable/ic_bm_shield_24px"
+            android:icon="@drawable/ic_bm_bridge_24px"
             android:key="@string/pref_key_site_tor_bridges"
             android:persistent="false"
             android:summary="@string/tor_bridges_none"

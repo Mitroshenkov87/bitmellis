@@ -101,6 +101,13 @@ public class MainActivity extends ThemeActivity {
     }
 
     /**
+     * Called with the visible Settings detail destination, or 0 when only the
+     * section list is visible. No-op outside the BitMellis shell.
+     */
+    public void onSettingsDestinationChanged(@IdRes int destinationId) {
+    }
+
+    /**
      * True if an outer shell provides the app's primary navigation (BitMellis
      * shell). LibreTorrent's own Torrents/RSS/Settings bar and rail are then
      * hidden in every size class; the torrent list offers Settings (top bar)

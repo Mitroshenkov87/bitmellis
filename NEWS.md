@@ -1,4 +1,4 @@
-### BitMellis (unreleased)
+### BitMellis 1.0.0 (2026-12-08)
 
 - New name BitMellis, honeycomb icon and a very dark honey theme.
 - Torrents have two states, downloading or stopped: one Start/Stop button per torrent and a global Start all / Stop all.

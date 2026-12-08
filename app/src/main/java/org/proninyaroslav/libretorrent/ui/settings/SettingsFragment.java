@@ -28,7 +28,7 @@ import android.view.ViewGroup;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.navigation.NavController;
 import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.AbstractListDetailFragment;
 import androidx.navigation.fragment.NavHostFragment;
@@ -36,9 +36,14 @@ import androidx.slidingpanelayout.widget.SlidingPaneLayout;
 
 import com.mitroshenkov.bitmellis.R;
 import com.mitroshenkov.bitmellis.databinding.FragmentSettingsHeaderBinding;
+import org.proninyaroslav.libretorrent.MainActivity;
 
 public class SettingsFragment extends AbstractListDetailFragment {
-    private AppCompatActivity activity;
+    private MainActivity activity;
+    private NavHostFragment detailNavHostFragment;
+    private NavController detailNavController;
+    private final NavController.OnDestinationChangedListener detailDestinationListener =
+            (controller, destination, arguments) -> notifyShellSettingsDestination();
 
     /*
      * BitMellis (fix17): a section to open once Settings is shown (the Site
@@ -62,17 +67,27 @@ public class SettingsFragment extends AbstractListDetailFragment {
     public void onResume() {
         super.onResume();
         resumed = new java.lang.ref.WeakReference<>(this);
-        var key = pendingOpenKey;
-        if (key != null) {
-            pendingOpenKey = null;
-            var view = getView();
-            if (view != null) {
-                view.post(() -> {
-                    if (isAdded()) {
-                        openPreference(key);
+        var view = getView();
+        if (view != null) {
+            view.post(() -> {
+                if (!isAdded()) {
+                    return;
+                }
+                var controller = getDetailPaneNavHostFragment().getNavController();
+                if (detailNavController != controller) {
+                    if (detailNavController != null) {
+                        detailNavController.removeOnDestinationChangedListener(detailDestinationListener);
                     }
-                });
-            }
+                    detailNavController = controller;
+                    detailNavController.addOnDestinationChangedListener(detailDestinationListener);
+                }
+                notifyShellSettingsDestination();
+                var key = pendingOpenKey;
+                if (key != null) {
+                    pendingOpenKey = null;
+                    openPreference(key);
+                }
+            });
         }
     }
 
@@ -88,7 +103,7 @@ public class SettingsFragment extends AbstractListDetailFragment {
     public void onAttach(@NonNull Context context) {
         super.onAttach(context);
 
-        if (context instanceof AppCompatActivity a) {
+        if (context instanceof MainActivity a) {
             activity = a;
         }
     }
@@ -125,12 +140,43 @@ public class SettingsFragment extends AbstractListDetailFragment {
         super.onListPaneViewCreated(view, savedInstanceState);
 
         if (activity == null) {
-            activity = (AppCompatActivity) requireActivity();
+            activity = (MainActivity) requireActivity();
         }
 
         getSlidingPaneLayout().setLockMode(SlidingPaneLayout.LOCK_MODE_LOCKED);
+        getSlidingPaneLayout().addPanelSlideListener(new SlidingPaneLayout.PanelSlideListener() {
+            @Override
+            public void onPanelSlide(@NonNull View panel, float slideOffset) {
+            }
+
+            @Override
+            public void onPanelOpened(@NonNull View panel) {
+                notifyShellSettingsDestination();
+            }
+
+            @Override
+            public void onPanelClosed(@NonNull View panel) {
+                notifyShellSettingsDestination();
+            }
+        });
+        view.post(this::notifyShellSettingsDestination);
 
         activity.getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), onBackPressedCallback);
+    }
+
+    private void notifyShellSettingsDestination() {
+        if (activity == null || detailNavController == null) {
+            return;
+        }
+        var destinationId = 0;
+        var pane = getSlidingPaneLayout();
+        if (!pane.isSlideable() || pane.isOpen()) {
+            var destination = detailNavController.getCurrentDestination();
+            if (destination != null) {
+                destinationId = destination.getId();
+            }
+        }
+        activity.onSettingsDestinationChanged(destinationId);
     }
 
     private final OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
@@ -156,7 +202,8 @@ public class SettingsFragment extends AbstractListDetailFragment {
     @NonNull
     @Override
     public NavHostFragment onCreateDetailPaneNavHostFragment() {
-        return NavHostFragment.create(R.navigation.settings_two_pane_graph);
+        detailNavHostFragment = NavHostFragment.create(R.navigation.settings_two_pane_graph);
+        return detailNavHostFragment;
     }
 
     private void openPreference(String key) {

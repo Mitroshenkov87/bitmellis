@@ -10,6 +10,7 @@
 package org.proninyaroslav.libretorrent.ui.shell
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -18,10 +19,25 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Public
@@ -31,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -44,13 +61,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -99,6 +123,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     // Hoisted from the shell composition (rememberSaveable); survives rotation.
     private var tabState: MutableState<ShellTab>? = null
     private val innerDestIsHome = mutableStateOf(true)
+    private val siteSettingsVisible = mutableStateOf(false)
     private lateinit var contentHolder: FrameLayout
     private lateinit var navHostContainer: View
     // True while a torrent-flow intent is being handled: the first-run
@@ -213,6 +238,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                 SideEffect { updateSectionVisibility() }
                 ShellScaffold(
                     selected = tab.value,
+                    highlighted = if (siteSettingsVisible.value) ShellTab.SITE else tab.value,
                     onSelect = ::selectShellTab,
                     contentHolder = contentHolder,
                     onPlay = ::onLibraryPlay,
@@ -360,6 +386,14 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
     override fun onInnerNavDestinationChanged(destinationId: Int) {
         innerDestIsHome.value = destinationId == R.id.homeFragment
+        if (destinationId != R.id.settingsFragment && destinationId != R.id.settings_nav) {
+            siteSettingsVisible.value = false
+        }
+    }
+
+    override fun onSettingsDestinationChanged(destinationId: Int) {
+        siteSettingsVisible.value = destinationId == R.id.siteBrowserSettingsFragment ||
+                destinationId == R.id.sitesSettingsFragment
     }
 
     /** Plays a torrent stream URL (local stream server) in the in-app player. */
@@ -379,7 +413,7 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
     private fun currentTab(): ShellTab = tabState?.value ?: ShellTab.SITE
 
-    /** fix17: Site tab Tor menu -> Settings > Site browser (Downloads section). */
+    /** Site tab Tor menu -> Settings > Site browser, highlighted as Site. */
     fun openTorSettings() {
         sitesOpen.value = false
         tabState?.value = ShellTab.DOWNLOADS
@@ -396,6 +430,10 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         if (tab == ShellTab.DOWNLOADS && currentTab() == ShellTab.DOWNLOADS) {
             findCurrentNavBarFragment()?.popToStart()
         }
+        if (tab == ShellTab.SITE && siteSettingsVisible.value) {
+            sitesOpen.value = false
+        }
+        siteSettingsVisible.value = false
         tabState?.value = tab
         updateSectionVisibility()
     }
@@ -472,14 +510,34 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 @Composable
 private fun ShellScaffold(
     selected: ShellTab,
+    highlighted: ShellTab,
     onSelect: (ShellTab) -> Unit,
     contentHolder: FrameLayout,
     onPlay: (LibraryFile) -> Unit,
     sitesOpen: Boolean,
     onSites: (Boolean) -> Unit
 ) {
-    // Honey selection: solid honey indicator with a dark icon, honey label.
     val cs = MaterialTheme.colorScheme
+    val configuration = LocalConfiguration.current
+    val compactLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+            configuration.smallestScreenWidthDp < 600
+    if (compactLandscape) {
+        Column(modifier = Modifier.fillMaxSize().background(cs.background).exposeTestTags()) {
+            ShellContent(
+                selected = selected,
+                contentHolder = contentHolder,
+                onPlay = onPlay,
+                sitesOpen = sitesOpen,
+                onSites = onSites,
+                modifier = Modifier.weight(1f).windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                )
+            )
+            CompactLandscapeNavigation(highlighted = highlighted, onSelect = onSelect)
+        }
+        return
+    }
+
     val navColors = NavigationSuiteDefaults.itemColors(
         navigationBarItemColors = NavigationBarItemDefaults.colors(
             selectedIconColor = cs.onPrimary,
@@ -501,7 +559,7 @@ private fun ShellScaffold(
         modifier = Modifier.exposeTestTags(),
         navigationSuiteItems = {
             item(
-                selected = selected == ShellTab.SITE,
+                selected = highlighted == ShellTab.SITE,
                 onClick = { onSelect(ShellTab.SITE) },
                 icon = { Icon(Icons.Filled.Public, contentDescription = null) },
                 label = { Text(stringResource(R.string.shell_tab_site)) },
@@ -509,7 +567,7 @@ private fun ShellScaffold(
                 modifier = Modifier.testTag("shell_nav_site")
             )
             item(
-                selected = selected == ShellTab.DOWNLOADS,
+                selected = highlighted == ShellTab.DOWNLOADS,
                 onClick = { onSelect(ShellTab.DOWNLOADS) },
                 icon = { Icon(Icons.Filled.Download, contentDescription = null) },
                 label = { Text(stringResource(R.string.shell_tab_downloads)) },
@@ -517,7 +575,7 @@ private fun ShellScaffold(
                 modifier = Modifier.testTag("shell_nav_downloads")
             )
             item(
-                selected = selected == ShellTab.LIBRARY,
+                selected = highlighted == ShellTab.LIBRARY,
                 onClick = { onSelect(ShellTab.LIBRARY) },
                 icon = { Icon(Icons.Filled.VideoLibrary, contentDescription = null) },
                 label = { Text(stringResource(R.string.shell_tab_library)) },
@@ -526,35 +584,132 @@ private fun ShellScaffold(
             )
         }
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                // LibreTorrent's View-based content (Downloads nav host), moved
-                // into this detached holder by
-                // the activity before the window was attached. The factory
-                // only returns the holder — it never re-parents views.
-                AndroidView(
-                    factory = { contentHolder },
-                    modifier = Modifier.fillMaxSize()
-                )
-                when (selected) {
-                    ShellTab.SITE -> if (sitesOpen) {
-                        // Sites screen in place of the browser (the GeckoView
-                        // session is re-attached on return, like a tab switch).
-                        BackHandler { onSites(false) }
-                        SitesScreen(
-                            inShell = true,
-                            onClose = { onSites(false) },
-                            onActivated = { onSites(false) }
-                        )
-                    } else {
-                        BrowserScreen(onOpenSites = { onSites(true) })
-                    }
-                    ShellTab.LIBRARY -> LibraryScreen(onPlay = onPlay)
-                    // The Downloads section is the View-based nav host below.
-                    ShellTab.DOWNLOADS -> Unit
+        ShellContent(
+            selected = selected,
+            contentHolder = contentHolder,
+            onPlay = onPlay,
+            sitesOpen = sitesOpen,
+            onSites = onSites
+        )
+    }
+}
+
+@Composable
+private fun ShellContent(
+    selected: ShellTab,
+    contentHolder: FrameLayout,
+    onPlay: (LibraryFile) -> Unit,
+    sitesOpen: Boolean,
+    onSites: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            AndroidView(
+                factory = { contentHolder },
+                modifier = Modifier.fillMaxSize()
+            )
+            when (selected) {
+                ShellTab.SITE -> if (sitesOpen) {
+                    BackHandler { onSites(false) }
+                    SitesScreen(
+                        inShell = true,
+                        onClose = { onSites(false) },
+                        onActivated = { onSites(false) }
+                    )
+                } else {
+                    BrowserScreen(onOpenSites = { onSites(true) })
                 }
+                ShellTab.LIBRARY -> LibraryScreen(onPlay = onPlay)
+                ShellTab.DOWNLOADS -> Unit
             }
-            MiniPlayerBar()
+        }
+        MiniPlayerBar()
+    }
+}
+
+@Composable
+private fun CompactLandscapeNavigation(highlighted: ShellTab, onSelect: (ShellTab) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().windowInsetsPadding(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        ),
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            CompactNavigationItem(
+                tab = ShellTab.SITE,
+                highlighted = highlighted,
+                onSelect = onSelect,
+                icon = Icons.Filled.Public,
+                label = R.string.shell_tab_site,
+                tag = "shell_nav_site",
+                modifier = Modifier.weight(1f)
+            )
+            CompactNavigationItem(
+                tab = ShellTab.DOWNLOADS,
+                highlighted = highlighted,
+                onSelect = onSelect,
+                icon = Icons.Filled.Download,
+                label = R.string.shell_tab_downloads,
+                tag = "shell_nav_downloads",
+                modifier = Modifier.weight(1f)
+            )
+            CompactNavigationItem(
+                tab = ShellTab.LIBRARY,
+                highlighted = highlighted,
+                onSelect = onSelect,
+                icon = Icons.Filled.VideoLibrary,
+                label = R.string.shell_tab_library,
+                tag = "shell_nav_library",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactNavigationItem(
+    tab: ShellTab,
+    highlighted: ShellTab,
+    onSelect: (ShellTab) -> Unit,
+    icon: ImageVector,
+    label: Int,
+    tag: String,
+    modifier: Modifier = Modifier
+) {
+    val selected = tab == highlighted
+    val cs = MaterialTheme.colorScheme
+    val contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant
+    Row(
+        modifier = modifier
+            .height(52.dp)
+            .testTag(tag)
+            .selectable(selected = selected, role = Role.Tab) { onSelect(tab) }
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(24.dp))
+                .background(if (selected) cs.primary else Color.Transparent)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(label),
+                color = contentColor,
+                maxLines = 1,
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }

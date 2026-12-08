@@ -1,0 +1,6 @@
+First public BitMellis release.
+- Tabbed site browser with uBlock Origin and optional Tor
+- Site profiles and legal presets
+- Torrents, play-while-downloading and media Library
+- Dark honey and AMOLED themes for phones and tablets
+- Android 15+, arm64-v8a and x86_64 APKs

@@ -761,7 +761,7 @@
     <string name="pref_site_home_page_builtin">Built-in start page</string>
     <string name="pref_site_home_page_dialog_msg">Leave empty for the built-in start page.</string>
     <string name="pref_site_ublock_title">uBlock Origin</string>
-    <string name="pref_site_ublock_summary">Always on. Filter lists: Site › menu › uBlock Origin.</string>
+    <string name="pref_site_ublock_summary">Always on. Filters: Site › menu.</string>
     <string name="pref_site_clear_data_title">Clear browsing data</string>
     <string name="pref_site_clear_data_summary">Cookies, logins, site storage, cache and history</string>
     <string name="pref_site_clear_data_dialog_title">Clear browsing data?</string>

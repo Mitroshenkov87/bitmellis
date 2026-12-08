@@ -280,6 +280,7 @@ conditions joined by "&&". Conditions:
   in:<name>      has an ancestor whose resource-id matches like id:
   notin:<name>   has NO ancestor whose resource-id matches like id:
   checked:<true|false>  the node's checked attribute (switches)
+  selected:<true|false> the node's selected attribute (navigation items)
 
 bounds <xml> <query> -> "x1 y1 x2 y2" of the best match (exit 1 if none)
 rowswitch <xml> <title-re> [<header-re>] -> "<true|false> x y <how>" of the
@@ -317,6 +318,8 @@ def cond_ok(node, ancestors, cond):
         return cls == pat
     if kind == "checked":
         return node.get("checked", "") == pat
+    if kind == "selected":
+        return node.get("selected", "") == pat
     if kind == "in":
         return any(id_match(a.get("resource-id", ""), pat) for a in ancestors)
     if kind == "notin":
@@ -2385,6 +2388,16 @@ check_settings_reachable() {
   set_orientation landscape
   sleep 2
   shot 09-settings-landscape
+  if [ "${NATURAL_LANDSCAPE}" -eq 0 ]; then
+    local nav_bounds nx1 ny1 nx2 ny2
+    dump_ui_hard > /dev/null || true
+    if nav_bounds="$(node_bounds tag:shell_nav_site)"; then
+      read -r nx1 ny1 nx2 ny2 <<< "${nav_bounds}"
+      log "phone landscape bottom nav bounds=${nav_bounds} height=$((ny2 - ny1))px"
+    else
+      log "phone landscape bottom nav bounds unavailable"
+    fi
+  fi
   if [ "${NATURAL_LANDSCAPE}" -eq 1 ]; then
     set_orientation portrait
     sleep 2
@@ -2421,6 +2434,19 @@ check_settings_reachable() {
     sleep 2
     dump_ui_hard > /dev/null || true
     shot "${sname}"
+    if [ "${name}" = "Site browser" ]; then
+      local selected_tab="none" tab
+      for tab in Site Downloads Library; do
+        if find_node "tag:shell_nav_$(printf '%s' "${tab}" | tr '[:upper:]' '[:lower:]') && selected:true" > /dev/null; then
+          selected_tab="${tab}"
+          break
+        fi
+      done
+      log "09d Settings > Site browser: selected bottom nav tab=${selected_tab}"
+      if [ "${selected_tab}" != "Site" ]; then
+        record "f) site settings nav" WARN "Site browser is open but ${selected_tab} is highlighted instead of Site"
+      fi
+    fi
     res="opened"
     if ! find_node "$(settings_marker_q "${marker}")" > /dev/null; then
       bad=$((bad + 1))
