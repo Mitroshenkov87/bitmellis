@@ -110,8 +110,15 @@ public class SettingsRepositoryImpl implements SettingsRepository {
 
         /* Storage settings */
         static String saveTorrentsIn(@NonNull Context context) {
-            return "file://" + SystemFacadeHelper.getFileSystemFacade(context).getDefaultDownloadPath();
+            /* BitMellis: downloads go into their own "BitMellis Downloads" folder */
+            String path = org.proninyaroslav.libretorrent.core.system.DownloadLocations
+                    .defaultFolderPath(context);
+            if (path == null)
+                path = SystemFacadeHelper.getFileSystemFacade(context).getDefaultDownloadPath();
+            return "file://" + path;
         }
+
+        static final boolean hideDownloadsFromGallery = true;
 
         static final boolean moveAfterDownload = false;
 
@@ -976,6 +983,34 @@ public class SettingsRepositoryImpl implements SettingsRepository {
     public void saveTorrentsIn(String val) {
         pref.edit()
                 .putString(appContext.getString(R.string.pref_key_save_torrents_in), val)
+                .apply();
+    }
+
+    @Override
+    public boolean hideDownloadsFromGallery() {
+        return pref.getBoolean(appContext.getString(R.string.pref_key_hide_downloads_from_gallery),
+                Default.hideDownloadsFromGallery);
+    }
+
+    @Override
+    public void hideDownloadsFromGallery(boolean val) {
+        pref.edit()
+                .putBoolean(appContext.getString(R.string.pref_key_hide_downloads_from_gallery), val)
+                .apply();
+    }
+
+    @Override
+    public java.util.Set<String> nomediaMarkedFolders() {
+        java.util.Set<String> folders = pref.getStringSet(
+                appContext.getString(R.string.pref_key_nomedia_marked_folders), null);
+        return (folders == null ? new java.util.HashSet<>() : new java.util.HashSet<>(folders));
+    }
+
+    @Override
+    public void nomediaMarkedFolders(java.util.Set<String> val) {
+        pref.edit()
+                .putStringSet(appContext.getString(R.string.pref_key_nomedia_marked_folders),
+                        new java.util.HashSet<>(val))
                 .apply();
     }
 

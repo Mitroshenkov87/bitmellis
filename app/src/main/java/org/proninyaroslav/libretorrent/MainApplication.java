@@ -84,6 +84,13 @@ public class MainApplication extends Application {
         LocaleHelper.setLocale(pref.locale());
 
         Utils.applyNightMode(this);
+
+        /* BitMellis: the download folder and its .nomedia marker must exist
+         * before the first download writes into it */
+        new Thread(() ->
+                org.proninyaroslav.libretorrent.core.system.NomediaHelper.sync(
+                        getApplicationContext(), pref),
+                "nomedia-sync").start();
     }
 
     /** @noinspection JavaReflectionMemberAccess*/

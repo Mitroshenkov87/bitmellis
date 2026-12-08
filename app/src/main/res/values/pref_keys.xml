@@ -32,6 +32,9 @@
     <string name="pref_key_filemanager_last_dir" translatable="false">pref_key_filemanager_last_dir</string>
     <!-- Storage settings -->
     <string name="pref_key_save_torrents_in" translatable="false">pref_key_save_torrents_in</string>
+    <string name="pref_key_download_location" translatable="false">pref_key_download_location</string>
+    <string name="pref_key_hide_downloads_from_gallery" translatable="false">hide_downloads_from_gallery</string>
+    <string name="pref_key_nomedia_marked_folders" translatable="false">nomedia_marked_folders</string>
     <string name="pref_key_move_after_download" translatable="false">pref_key_move_after_download</string>
     <string name="pref_key_move_after_download_in" translatable="false">pref_key_move_after_download_in</string>
     <string name="pref_key_save_torrent_files" translatable="false">pref_key_save_torrent_files</string>

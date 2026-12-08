@@ -10,9 +10,16 @@
         app:singleLineTitle="false" />
 
     <Preference
-        android:key="@string/pref_key_save_torrents_in"
+        android:key="@string/pref_key_download_location"
         android:persistent="false"
-        android:title="@string/pref_save_torrents_in_title"
+        android:title="@string/pref_download_location_title"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:key="@string/pref_key_hide_downloads_from_gallery"
+        android:persistent="false"
+        android:summary="@string/pref_hide_downloads_gallery_summary"
+        android:title="@string/pref_hide_downloads_gallery_title"
         app:singleLineTitle="false" />
 
     <PreferenceCategory android:title="@string/pref_watch_dir_title">

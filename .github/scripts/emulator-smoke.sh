@@ -16,6 +16,8 @@
 #   d2) global Start/Stop FAB (id global_toggle_fab): green "Stop all" while
 #      anything downloads -> tap -> red "Start all", row 'Start' -> tap ->
 #      downloading again -> 04b-global-running, 04c-global-stopped
+#   j) .nomedia marker in the download dir (downloads hidden from gallery/
+#      recent files): adb shell ls -a '/sdcard/Download/BitMellis Downloads'
 #   e) play while downloading    -> 05-playing, 05c-player-landscape
 #      (stream server, started right after the first bytes arrived)
 #      e3) pause via player_playpause (state=Paused, position frozen)
@@ -33,6 +35,8 @@
 #      06c-downloads-landscape (torrent in the list), 06d-site-landscape;
 #      f) settings: the gear (id settings_menu) in the torrent list's top bar
 #      opens Settings (hard PASS/FAIL) -> 09-settings
+#      f2) Settings > Storage: 'Download folder' chooser + .nomedia switch,
+#      chooser dialog opened -> 09-storage-settings
 #   h) wait for completion, Library lists the file, play it from there
 #                                -> 05b-library, 05d-library-playing
 #   i) BitTorrent v2: a synthetic v2-only (urn:btmh) and a hybrid (btih+btmh)
@@ -563,7 +567,8 @@ set_orientation() {
 
 # Bytes on disk of the torrent payload (KiB), 0 if not found.
 payload_kib() {
-  ash "for d in /sdcard/Download /storage/emulated/0/Download /sdcard/Android/data/${PKG}/files /sdcard/Movies; do \
+  ash "for d in '/sdcard/Download/BitMellis Downloads' '/storage/emulated/0/Download/BitMellis Downloads' \
+         /sdcard/Download /storage/emulated/0/Download /sdcard/Android/data/${PKG}/files /sdcard/Movies; do \
          for f in \"\$d\"/Big*Buck*Bunny*; do [ -e \"\$f\" ] && du -sk \"\$f\"; done; \
        done 2>/dev/null" | awk '{s += $1} END {print s + 0}' | tr -d '\r'
 }
@@ -1017,6 +1022,29 @@ step_d() {
   fi
 }
 step_d
+
+# ---------------------------------------------------------------------------
+# j) .nomedia marker in the download folder (downloads hidden from the
+#    gallery and "Recent files"): the app must create it before the first
+#    payload bytes, so by now it has to be inside the default download dir.
+# ---------------------------------------------------------------------------
+BM_DOWNLOAD_DIR='/sdcard/Download/BitMellis Downloads'
+
+step_j() {
+  local listing
+  if ! ensure_app "j) nomedia"; then
+    record "j) nomedia" FAIL "skipped: app not healthy"
+    return 1
+  fi
+  listing="$(ash "ls -a '${BM_DOWNLOAD_DIR}'" | tr -d '\r' | tr '\n' ' ' | sed 's/  */ /g')"
+  log "ls -a '${BM_DOWNLOAD_DIR}': ${listing}"
+  if printf '%s\n' "${listing}" | tr ' ' '\n' | grep -qx '\.nomedia'; then
+    record "j) nomedia" PASS ".nomedia present in ${BM_DOWNLOAD_DIR} (ls -a: ${listing:0:180})"
+  else
+    record "j) nomedia" FAIL "no .nomedia in ${BM_DOWNLOAD_DIR} (ls -a: ${listing:0:180})"
+  fi
+}
+step_j
 
 # ---------------------------------------------------------------------------
 # d2) global Start/Stop FAB next to "+": while anything downloads = green +
@@ -1628,6 +1656,56 @@ check_settings_reachable() {
   to_torrent_list > /dev/null 2>&1 || true
 }
 
+# f2) Settings > Storage: the download location chooser and the .nomedia
+#     switch must be listed; the chooser dialog is opened for the screenshot.
+check_storage_settings() {
+  close_player > /dev/null 2>&1 || true
+  if ! to_torrent_list; then
+    shot 09-storage-settings
+    record "f2) storage settings" FAIL "Downloads torrent list not visible, Settings gear not reachable"
+    return 1
+  fi
+  if ! tap_node "${SETTINGS_Q}"; then
+    shot 09-storage-settings
+    record "f2) storage settings" FAIL "Settings gear (id:settings_menu) not found in the Downloads top bar"
+    return 1
+  fi
+  sleep 3
+  if ! tap_node "text:Storage"; then
+    shot 09-storage-settings
+    record "f2) storage settings" FAIL "no 'Storage' entry on the Settings screen (texts: $(text_lines | head -n 10 | tr '\n' ';' | cut -c1-160))"
+    ash input keyevent KEYCODE_BACK; sleep 2
+    to_torrent_list > /dev/null 2>&1 || true
+    return 1
+  fi
+  sleep 2
+  local rows_ok=1
+  ui_has "text:Download folder" || rows_ok=0
+  ui_has "contains:nomedia" || rows_ok=0
+  # Open the location chooser dialog for the screenshot.
+  local chooser_ok=1
+  if tap_node "text:Download folder"; then
+    sleep 2
+    dump_ui || true
+    if ! find_node "contains:Custom folder" > /dev/null \
+      || ! find_node "contains:Internal storage" > /dev/null; then
+      chooser_ok=0
+    fi
+  else
+    chooser_ok=0
+  fi
+  shot 09-storage-settings
+  if [ "${rows_ok}" -eq 1 ] && [ "${chooser_ok}" -eq 1 ]; then
+    record "f2) storage settings" PASS "Storage lists 'Download folder' + the .nomedia switch; chooser dialog shows the presets (09-storage-settings)"
+  else
+    record "f2) storage settings" FAIL "storage rows ok=${rows_ok}, chooser ok=${chooser_ok} (texts: $(text_lines | head -n 12 | tr '\n' ';' | cut -c1-200))"
+  fi
+  ash input keyevent KEYCODE_BACK; sleep 1 # close the chooser dialog
+  ash input keyevent KEYCODE_BACK; sleep 2 # Storage -> Settings main
+  ash input keyevent KEYCODE_BACK; sleep 2 # Settings -> torrent list
+  to_torrent_list > /dev/null 2>&1 || true
+}
+
 step_f() {
   local problem
   ensure_app "f) rotate" || { record "f) rotate" FAIL "skipped: app not healthy"; return 1; }
@@ -1651,8 +1729,10 @@ step_f() {
   esac
   if [ -z "${problem}" ]; then
     check_settings_reachable
+    check_storage_settings
   else
     record "f) settings" FAIL "skipped: app not healthy after rotation"
+    record "f2) storage settings" FAIL "skipped: app not healthy after rotation"
   fi
 }
 step_f

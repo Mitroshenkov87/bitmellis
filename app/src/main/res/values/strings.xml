@@ -404,6 +404,20 @@
     <string name="pref_header_streaming">Streaming</string>
     <!-- Storage settings -->
     <string name="pref_save_torrents_in_title">Save torrents in…</string>
+    <string name="pref_download_location_title">Download folder</string>
+    <string name="pref_download_location_dialog_title">Download folder</string>
+    <string name="pref_download_location_needs_access">Choosing a download folder needs all-files access, because downloads are written directly to the folder you pick.</string>
+    <string name="pref_download_location_needs_access_summary">Needs all-files access — tap to grant</string>
+    <string name="pref_download_location_grant">Grant access</string>
+    <string name="pref_download_location_internal">Internal storage</string>
+    <string name="pref_download_location_sd">SD card (%1$s)</string>
+    <string name="pref_download_location_custom">Custom folder…</string>
+    <string name="pref_download_location_default_mark">default</string>
+    <string name="pref_download_location_free">%1$s free</string>
+    <string name="pref_download_location_saf_unusable">This folder can’t be used for downloads: it has no direct file access. Pick a folder on the device or an SD card.</string>
+    <string name="pref_download_location_error">Unable to use this folder</string>
+    <string name="pref_hide_downloads_gallery_title">Hide downloads from gallery and recent files (.nomedia)</string>
+    <string name="pref_hide_downloads_gallery_summary">Keeps a .nomedia marker in the download folder, so Android does not index downloads in the gallery, file pickers and “Recent files”. Applies to the whole folder, including torrent subfolders.</string>
     <string name="pref_move_after_download_title">Move after download</string>
     <string name="pref_move_after_download_in_title">Move after download in</string>
     <string name="pref_save_torrent_files_title">Save .torrent files</string>

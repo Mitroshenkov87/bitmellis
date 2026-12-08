@@ -273,6 +273,16 @@ public interface SettingsRepository
 
     void saveTorrentsIn(String val);
 
+    /* BitMellis: keep a .nomedia marker in the download folder (default on) */
+    boolean hideDownloadsFromGallery();
+
+    void hideDownloadsFromGallery(boolean val);
+
+    /* BitMellis: folders where the app itself created the .nomedia marker */
+    java.util.Set<String> nomediaMarkedFolders();
+
+    void nomediaMarkedFolders(java.util.Set<String> val);
+
     boolean moveAfterDownload();
 
     void moveAfterDownload(boolean val);

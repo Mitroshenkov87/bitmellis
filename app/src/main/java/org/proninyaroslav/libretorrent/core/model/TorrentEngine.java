@@ -61,6 +61,7 @@ import org.proninyaroslav.libretorrent.core.storage.TagRepository;
 import org.proninyaroslav.libretorrent.core.storage.TorrentRepository;
 import org.proninyaroslav.libretorrent.core.system.FileDescriptorWrapper;
 import org.proninyaroslav.libretorrent.core.system.FileSystemFacade;
+import org.proninyaroslav.libretorrent.core.system.NomediaHelper;
 import org.proninyaroslav.libretorrent.core.system.SystemFacadeHelper;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 import org.proninyaroslav.libretorrent.receiver.ConnectionReceiver;
@@ -256,6 +257,10 @@ public class TorrentEngine {
                         printSessionLog(change.entries());
                 }));
 
+        /* BitMellis: the download folder and its .nomedia marker must exist
+         * before restored torrents write their first bytes */
+        exec.submit(() -> NomediaHelper.sync(appContext, pref));
+
         session.start();
     }
 
@@ -336,6 +341,7 @@ public class TorrentEngine {
                 .subscribe((params) -> {
                     try {
                         applyAutoStartPolicy(params);
+                        NomediaHelper.prepareDownloadDir(appContext, pref, params.downloadPath);
                         session.addTorrent(params, removeFile);
 
                     } catch (Exception e) {
@@ -399,6 +405,9 @@ public class TorrentEngine {
 
         if (pref.globalPause())
             params.addPaused = true;
+
+        /* BitMellis: folder + .nomedia exist before libtorrent writes into it */
+        NomediaHelper.prepareDownloadDir(appContext, pref, params.downloadPath);
 
         return session.addTorrent(params, removeFile);
     }
@@ -1218,6 +1227,8 @@ public class TorrentEngine {
         Priority[] priorities = new Priority[info.fileCount];
         Arrays.fill(priorities, Priority.DEFAULT);
         Uri downloadPath = (savePath == null ? Uri.parse(pref.saveTorrentsIn()) : savePath);
+        /* BitMellis: the folder must exist for the free-space check below */
+        NomediaHelper.prepareDownloadDir(appContext, pref, downloadPath);
 
         AddTorrentParams params = new AddTorrentParams(
                 file.toString(),
