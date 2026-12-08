@@ -282,6 +282,8 @@ conditions joined by "&&". Conditions:
   checked:<true|false>  the node's checked attribute (switches)
 
 bounds <xml> <query> -> "x1 y1 x2 y2" of the best match (exit 1 if none)
+rowswitch <xml> <title-re> [<header-re>] -> "<true|false> x y <how>" of the
+  switch in the row titled <title-re> (exit 1 if none); see row_switch()
 """
 import re
 import sys
@@ -332,6 +334,70 @@ def centre(node):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+SWITCH_CLASSES = (
+    "android.widget.Switch",
+    "androidx.appcompat.widget.SwitchCompat",
+    "com.google.android.material.switchmaterial.SwitchMaterial",
+    "com.google.android.material.materialswitch.MaterialSwitch",
+)
+
+
+def is_switch(node):
+    rid = node.get("resource-id", "")
+    short = rid.rsplit("/", 1)[-1]
+    return (node.get("class", "") in SWITCH_CLASSES
+            or short in ("switchWidget", "switch_widget")
+            or rid.endswith("switchWidget") or rid.endswith("switch_widget"))
+
+
+def ybox(node):
+    m = re.findall(r"-?\d+", node.get("bounds", ""))
+    if len(m) != 4:
+        return None
+    x1, y1, x2, y2 = map(int, m)
+    return (x1, y1, x2, y2) if y2 > y1 and x2 > x1 else None
+
+
+def row_switch(root, title_re, header_re=None):
+    """Switch belonging to the preference row titled title_re.
+
+    1) the nearest ancestor of the title that contains exactly one switch;
+    2) a switch whose vertical centre lies in the title row's y band
+       (title top - 40 px .. title bottom + 160 px, the summary lines);
+    3) the first checkable switch below the header_re text.
+    Returns (checked, x, y, how) or None.
+    """
+    nodes = list(walk(root, []))
+    titles = [(n, a) for n, a in nodes
+              if re.fullmatch(title_re, (n.get("text") or n.get("content-desc") or "").strip(), re.I)
+              and ybox(n)]
+    for t, anc in titles:
+        for a in reversed(anc):
+            sw = [n for n in a.iter("node") if is_switch(n) and ybox(n)]
+            if len(sw) == 1:
+                return sw[0], "row"
+            if len(sw) > 1:
+                break
+    switches = [n for n, _ in nodes if is_switch(n) and ybox(n)]
+    for t, _ in titles:
+        tb = ybox(t)
+        band = [n for n in switches
+                if tb[1] - 40 <= (ybox(n)[1] + ybox(n)[3]) // 2 <= tb[3] + 160]
+        if band:
+            band.sort(key=lambda n: abs((ybox(n)[1] + ybox(n)[3]) // 2 - (tb[1] + tb[3]) // 2))
+            return band[0], "yband"
+    if header_re:
+        heads = [n for n, _ in nodes
+                 if re.fullmatch(header_re, (n.get("text") or "").strip(), re.I) and ybox(n)]
+        for h in heads:
+            below = [n for n in switches if ybox(n)[1] >= ybox(h)[3]
+                     and n.get("checkable", "true") == "true"]
+            if below:
+                below.sort(key=lambda n: ybox(n)[1])
+                return below[0], "below-header"
+    return None
+
+
 def walk(node, ancestors):
     for child in node.findall("node"):
         yield child, ancestors
@@ -372,6 +438,14 @@ def main():
             sys.exit(1)
         m = re.findall(r"-?\d+", hit[2].get("bounds", ""))
         print(" ".join(m[:4]))
+    elif cmd == "rowswitch":
+        hit = row_switch(root, sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None) \
+            if root is not None else None
+        if hit is None:
+            sys.exit(1)
+        n, how = hit
+        x1, y1, x2, y2 = ybox(n)
+        print(n.get("checked", "false"), (x1 + x2) // 2, (y1 + y2) // 2, how)
     elif cmd == "findtext":
         # findtext <xml> <query> -> text (or content-desc) of the best match
         hit = find(root, sys.argv[3]) if root is not None else None
@@ -3187,8 +3261,34 @@ tor_open_site_browser_settings() {
   find_node "${TOR_SWITCH_Q}" > /dev/null
 }
 
-tor_switch_checked() { # judged on the LAST dump
-  find_node "id:switch_widget && checked:true" > /dev/null
+# tor_switch_state: "true" / "false" / "none" for the switch of the
+# "Open sites through Tor" row in the LAST dump. The resource id is
+# switchWidget (camelCase, androidx.preference) — run17 looked for
+# switch_widget and never matched, so a checked switch read as OFF.
+tor_switch_state() {
+  local out
+  out="$(python3 -I "${UI_PY}" rowswitch "${UI_XML}" "${TOR_SWITCH_Q#text:}" 'Tor' 2>/dev/null)" || { echo none; return 0; }
+  echo "${out%% *}"
+}
+tor_switch_checked() { [ "$(tor_switch_state)" = "true" ]; }
+tor_switch_unchecked() { [ "$(tor_switch_state)" = "false" ]; }
+
+# tor_log_running: the BitMellisTor log (current window) shows Tor starting
+# or running (no later 'state: OFF').
+tor_log_running() {
+  tor_log_lines | grep -E 'bootstrap: [0-9]+%|state: CONNECTED|state: OFF|switch: (ON|OFF)' | tail -n 1 \
+    | grep -Eq 'bootstrap: [0-9]+%|state: CONNECTED|switch: ON'
+}
+
+# tor_onion_absent <seconds>: polls the Site tab until no 'Tor active' node.
+tor_onion_absent() {
+  local end=$((SECONDS + $1))
+  while :; do
+    dump_ui_hard > /dev/null || true
+    find_node "${TOR_ONION_Q}" > /dev/null || return 0
+    [ "${SECONDS}" -ge "${end}" ] && return 1
+    sleep 2
+  done
 }
 
 # tor_load_url <url>: Site tab, type into the address bar.
@@ -3224,10 +3324,10 @@ step_t() {
   else
     shot 11a-tor-setting-off
     if tor_switch_checked; then
-      log "t1: Tor switch already ON before the test"
+      log "t1: Tor switch already ON before the test (not tapped)"
     fi
     tor_begin_log
-    tap_node_fresh "${TOR_SWITCH_Q}" || true
+    tor_switch_checked || tap_node_fresh "${TOR_SWITCH_Q}" || true
     local pct="" end=$((SECONDS + 30))
     while [ "${SECONDS}" -lt "${end}" ]; do
       dump_ui_hard > /dev/null || true
@@ -3236,14 +3336,21 @@ step_t() {
       sleep 1
     done
     shot 11b-tor-bootstrapping
-    if tor_switch_checked && [ -n "${pct}" ]; then
+    local swst logrun=0
+    swst="$(tor_switch_state)"
+    tor_log_running && logrun=1
+    log "t1: switch checked=${swst} status='${pct}' log_running=${logrun} ($(tor_log_lines | grep -o 'ui: .*' | tail -n 1))"
+    # The checked attribute decides; status/log only confirm or expose a desync.
+    if [ "${swst}" = "true" ] && [ -n "${pct}" ]; then
       t1ok=1
-      record "t1) tor switch" PASS "switch OFF by default, ON after tap; status '${pct}'"
-    elif tor_switch_checked; then
+      record "t1) tor switch" PASS "switch OFF by default, ON after tap (checked=true); status '${pct}'"
+    elif [ "${swst}" = "true" ]; then
       t1ok=1
-      record "t1) tor switch" WARN "switch ON, status row did not show a % within 30s ($(find_node_text 'contains:^Tor: ' 2>/dev/null))"
+      record "t1) tor switch" WARN "switch ON (checked=true), status row did not show Starting/Connected within 30s ($(find_node_text 'contains:^Tor: ' 2>/dev/null))"
+    elif [ -n "${pct}" ] || [ "${logrun}" -eq 1 ]; then
+      record "t1) tor switch" FAIL "switch UI out of sync with Tor state (checked=${swst}, status '${pct}', log_running=${logrun})"
     else
-      record "t1) tor switch" FAIL "switch not ON after tap (status: $(find_node_text 'contains:^Tor: ' 2>/dev/null))"
+      record "t1) tor switch" FAIL "switch not ON after tap (checked=${swst}; status: $(find_node_text 'contains:^Tor: ' 2>/dev/null))"
     fi
   fi
 
@@ -3257,10 +3364,19 @@ step_t() {
     fi
     took=$((SECONDS - T_START))
     tor_log_lines > "${OUT}/tor-log-t2.txt"
-    dump_ui_hard > /dev/null || true
+    # Still on Settings > Site browser: wait (<= 10 s) for the status row.
+    local st2="" end3=$((SECONDS + 10))
+    while :; do
+      dump_ui_hard > /dev/null || true
+      st2="$(find_node_text 'contains:^Tor: ' 2>/dev/null)" || st2=""
+      [ "${connected}" -eq 0 ] || [ "${st2}" = "Tor: Connected" ] || [ "${SECONDS}" -ge "${end3}" ] && break
+      sleep 1
+    done
     shot 11c-tor-connected
-    if [ "${connected}" -eq 1 ]; then
-      record "t2) tor connected" PASS "state: CONNECTED ${port} after ~${took}s; status '$(find_node_text 'contains:^Tor: ' 2>/dev/null)'"
+    if [ "${connected}" -eq 1 ] && [ "$(tor_switch_state)" = "false" ]; then
+      record "t2) tor connected" FAIL "switch UI out of sync with Tor state (state: CONNECTED ${port} but switch checked=false; status '${st2}')"
+    elif [ "${connected}" -eq 1 ]; then
+      record "t2) tor connected" PASS "state: CONNECTED ${port} after ~${took}s; status '${st2}'"
     else
       record "t2) tor connected" WARN "CI network could not bootstrap Tor within ${budget}s (last: $(grep -Eo 'bootstrap: [0-9]+%|error: .*' "${OUT}/tor-log-t2.txt" | tail -n 1 | cut -c1-120))"
     fi
@@ -3337,16 +3453,23 @@ step_t() {
   # --- t4: switch OFF -> direct ------------------------------------------
   local off_details="" off_ok=1
   if tor_open_site_browser_settings; then
-    if tor_switch_checked; then
+    local sw4
+    sw4="$(tor_switch_state)"
+    if [ "${sw4}" = "true" ]; then
       tor_begin_log
       tap_node_fresh "${TOR_SWITCH_Q}" || true
       sleep 2
       tor_wait_log 'state: OFF' 15 || { off_ok=0; off_details="${off_details}no 'state: OFF'; "; }
       tor_wait_log 'gecko: proxy=direct' 15 || { off_ok=0; off_details="${off_details}no 'gecko: proxy=direct'; "; }
       dump_ui_hard > /dev/null || true
-      tor_switch_checked && { off_ok=0; off_details="${off_details}switch still ON; "; }
+      sw4="$(tor_switch_state)"
+      if [ "${sw4}" = "false" ]; then
+        off_details="${off_details}switch checked=false; status '$(find_node_text 'contains:^Tor: ' 2>/dev/null)'; "
+      else
+        off_ok=0; off_details="${off_details}switch checked=${sw4} after tapping OFF; "
+      fi
     else
-      off_ok=0; off_details="switch was not ON before t4; "
+      off_ok=0; off_details="switch was not ON before t4 (checked=${sw4}); "
     fi
   else
     off_ok=0; off_details="Settings > Site browser Tor switch not reachable; "
@@ -3360,11 +3483,10 @@ step_t() {
   else
     off_ok=0; off_details="${off_details}address bar not found; "
   fi
-  dump_ui_hard > /dev/null || true
-  if find_node "${TOR_ONION_Q}" > /dev/null; then
-    off_ok=0; off_details="${off_details}onion 'Tor active' still in the toolbar; "
-  else
+  if tor_onion_absent 10; then
     off_details="${off_details}onion gone; "
+  else
+    off_ok=0; off_details="${off_details}onion 'Tor active' still in the toolbar after 10s; "
   fi
   shot 11f-tor-off-page
   tor_log_lines > "${OUT}/tor-log-t4.txt"

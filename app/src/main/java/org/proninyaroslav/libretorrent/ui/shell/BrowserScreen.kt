@@ -87,7 +87,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -467,10 +467,16 @@ private fun torStatusText(state: TorState): String = when (state) {
  */
 @Composable
 private fun TorIndicator() {
-    val enabled by TorManager.enabled.collectAsState()
-    if (!enabled) return
+    // Same holder as the Settings switch/status (TorManager.ui), collected
+    // lifecycle-aware; visible iff the switch is on (phase != Off).
+    val ui by TorManager.ui.collectAsStateWithLifecycle()
+    val shown = ui.enabled || ui.phase !is TorState.Off
+    LaunchedEffect(ui) {
+        TorManager.logUi("toolbar", ui, "indicator=${if (shown) "shown" else "hidden"}")
+    }
+    if (!shown) return
     val context = LocalContext.current
-    val state by TorManager.state.collectAsState()
+    val state = ui.phase
     var menu by remember { mutableStateOf(false) }
     val pulse = rememberInfiniteTransition(label = "torPulse")
     val pulseAlpha by pulse.animateFloat(
@@ -530,8 +536,9 @@ private fun TorIndicator() {
  */
 @Composable
 private fun TorWaitOverlay() {
-    val enabled by TorManager.enabled.collectAsState()
-    val state by TorManager.state.collectAsState()
+    val ui by TorManager.ui.collectAsStateWithLifecycle()
+    val enabled = ui.enabled
+    val state = ui.phase
     // appliedMode is snapshot state; reading canLoad subscribes to it.
     val ready = !enabled || GeckoTorProxy.canLoad
     if (ready) return

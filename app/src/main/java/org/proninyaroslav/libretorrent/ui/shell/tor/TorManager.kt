@@ -38,6 +38,24 @@ sealed class TorState {
     data class Starting(val progress: Int, val summary: String = "") : TorState()
     data class Connected(val socksPort: Int) : TorState()
     data class Error(val reason: String) : TorState()
+
+    /** Short label for logs: OFF, STARTING(NN), CONNECTED, ERROR(reason). */
+    fun label(): String = when (this) {
+        Off -> "OFF"
+        is Starting -> "STARTING($progress)"
+        is Connected -> "CONNECTED"
+        is Error -> "ERROR(${reason.take(60)})"
+    }
+}
+
+/**
+ * fix18: the ONE Tor state holder for every view (Settings switch, status row,
+ * toolbar onion, wait overlay, Gecko routing). [enabled] mirrors the persisted
+ * pref (the single persisted truth); [phase] is the runtime phase. Invariant:
+ * enabled == false implies phase == Off (both are written together).
+ */
+data class TorUi(val enabled: Boolean, val phase: TorState) {
+    fun label(): String = "switch=${if (enabled) "ON" else "OFF"} phase=${phase.label()}"
 }
 
 /**
@@ -66,12 +84,12 @@ object TorManager {
 
     private const val POLL_MS = 500L
 
-    private val _state = MutableStateFlow<TorState>(TorState.Off)
-    val state: StateFlow<TorState> = _state.asStateFlow()
+    private val _ui = MutableStateFlow(TorUi(enabled = false, phase = TorState.Off))
+    /** Single source of truth for all Tor UI (see [TorUi]). */
+    val ui: StateFlow<TorUi> = _ui.asStateFlow()
 
-    private val _enabled = MutableStateFlow(false)
-    /** The "Open sites through Tor" switch (observable copy of the pref). */
-    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+    /** Current runtime phase (shortcut for ui.value.phase). */
+    val phase: TorState get() = _ui.value.phase
 
     private var appContext: Context? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -82,6 +100,8 @@ object TorManager {
     // Main-thread state.
     private var generation = 0
     private var bound = false
+    /** start() posted torrc work but has not bound yet (a second start would restart it). */
+    private var startPending = false
     private var connection: ServiceConnection? = null
     @Volatile private var service: TorService? = null
     private var receiverRegistered = false
@@ -101,20 +121,47 @@ object TorManager {
     fun customBridges(context: Context): String =
         prefs(context).getString(KEY_CUSTOM_BRIDGES, "").orEmpty()
 
-    /** Application.onCreate: starts Tor if the switch was left on. Nothing happens when off. */
+    /**
+     * Loads the persisted switch and starts Tor if it was left on. Idempotent;
+     * called by MainShellActivity.onCreate and by the Site browser settings
+     * page (restored fragments are created before the activity's call).
+     * Nothing happens when the switch is off. Main thread.
+     */
     @JvmStatic
     fun init(context: Context) {
         appContext = context.applicationContext
-        _enabled.value = isEnabled(context)
-        if (_enabled.value) start()
+        val on = isEnabled(context)
+        if (on) {
+            start()
+        } else if (_ui.value.enabled || _ui.value.phase !is TorState.Off) {
+            stop(enabledAfter = false)
+        }
     }
 
-    /** Settings switch. */
+    /**
+     * Settings switch / "Turn Tor off". Pref first (persisted truth), then the
+     * state holder, then the service. All start/stop work is serialised on the
+     * main thread (posted there if called elsewhere); TorService itself waits
+     * for a previous tor instance to exit (its static run lock).
+     */
     fun setEnabled(context: Context, enabled: Boolean) {
         appContext = context.applicationContext
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { setEnabled(context, enabled) }
+            return
+        }
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
-        _enabled.value = enabled
-        if (enabled) start() else stop()
+        Log.i(TAG, "switch: ${if (enabled) "ON" else "OFF"}")
+        if (enabled) {
+            start()
+        } else {
+            stop(enabledAfter = false)
+        }
+    }
+
+    /** Views log every (re)bind so CI can cross-check the switch, status and onion. */
+    fun logUi(source: String, ui: TorUi, extra: String = "") {
+        Log.i(TAG, "ui: ${ui.label()} src=$source${if (extra.isEmpty()) "" else " $extra"}")
     }
 
     /** Bridges changed: stores them and restarts Tor if it is on. */
@@ -126,16 +173,17 @@ object TorManager {
         }.apply()
         Log.i(TAG, "bridges: ${mode.id}")
         if (isEnabled(context)) {
-            stop(logOff = false)
+            // Restart without passing through Off (switch and onion stay on).
+            stop(enabledAfter = true, publish = false)
             start()
         }
     }
 
     /** True if Tor is on (switch) — the browser must then never load directly. */
-    fun wantsTor(): Boolean = _enabled.value
+    fun wantsTor(): Boolean = _ui.value.enabled
 
-    private fun setState(s: TorState) {
-        _state.value = s
+    private fun setState(s: TorState, enabled: Boolean = _ui.value.enabled) {
+        _ui.value = TorUi(enabled, if (enabled) s else TorState.Off)
         TorGuard.setTorSocksPort((s as? TorState.Connected)?.socksPort ?: 0)
         mainHandler.post { GeckoTorProxy.onTorStateChanged() }
     }
@@ -150,14 +198,20 @@ object TorManager {
 
     private fun start() {
         val context = appContext ?: return
-        if (bound) return
+        // enabled=true is published together with the new phase (no
+        // transient "switch=ON phase=OFF").
+        if (bound || startPending) {
+            if (!_ui.value.enabled) _ui.value = _ui.value.copy(enabled = true)
+            return
+        }
         if (!torLibraryAvailable()) {
-            setState(TorState.Error(context.getString(R.string.tor_error_abi)))
+            setState(TorState.Error(context.getString(R.string.tor_error_abi)), enabled = true)
             Log.e(TAG, "error: Tor not available on this device ABI")
             return
         }
         val gen = ++generation
-        setState(TorState.Starting(0))
+        startPending = true
+        setState(TorState.Starting(0), enabled = true)
         Log.i(TAG, "bootstrap: 0%")
         TorGuard.relog()
         registerReceiver(context)
@@ -170,6 +224,7 @@ object TorManager {
                 Log.e(TAG, "error: bridges: $t")
                 mainHandler.post {
                     if (gen == generation) {
+                        startPending = false
                         setState(TorState.Error(context.getString(R.string.tor_error_bridges,
                             t.message ?: t.javaClass.simpleName)))
                     }
@@ -186,6 +241,7 @@ object TorManager {
     }
 
     private fun bind(context: Context, gen: Int) {
+        startPending = false
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 if (gen != generation) return
@@ -247,7 +303,7 @@ object TorManager {
             }
             mainHandler.post {
                 if (gen != generation) return@post
-                val current = _state.value
+                val current = _ui.value.phase
                 if (current !is TorState.Starting || current.progress != progress) {
                     Log.i(TAG, "bootstrap: $progress%")
                     setState(TorState.Starting(progress, summary))
@@ -268,8 +324,12 @@ object TorManager {
         setState(TorState.Error(reason))
     }
 
-    /** Stops Tor and the pluggable transports; state OFF. Main thread. */
-    private fun stop(logOff: Boolean = true) {
+    /**
+     * Stops Tor and the pluggable transports. Main thread. [enabledAfter] is
+     * written together with phase Off (one emission); [publish] = false keeps
+     * the current state for a restart (start() publishes Starting next).
+     */
+    private fun stop(enabledAfter: Boolean, publish: Boolean = true) {
         val context = appContext ?: return
         generation++
         connection?.let {
@@ -281,10 +341,11 @@ object TorManager {
         }
         connection = null
         bound = false
+        startPending = false
         service = null
         worker.execute { stopTransports() }
-        setState(TorState.Off)
-        if (logOff) {
+        if (publish) {
+            setState(TorState.Off, enabledAfter)
             Log.i(TAG, "state: OFF")
             TorGuard.relog()
         }
@@ -293,7 +354,7 @@ object TorManager {
     /** Settings / toolbar "New identity": SIGNAL NEWNYM. */
     fun newIdentity(context: Context) {
         val app = context.applicationContext
-        if (_state.value !is TorState.Connected) return
+        if (_ui.value.phase !is TorState.Connected) return
         worker.execute {
             val ok = try {
                 val control = service?.torControlConnection ?: throw IllegalStateException("no control connection")
@@ -322,7 +383,7 @@ object TorManager {
                 // Only errors are used: status broadcasts carry no instance id, a
                 // previous instance's STOPPING would race with a bridge restart.
                 val text = intent?.getStringExtra(Intent.EXTRA_TEXT) ?: "unknown"
-                if (bound && _state.value !is TorState.Off) {
+                if (bound && _ui.value.phase !is TorState.Off) {
                     fail(text.take(120))
                 }
             }

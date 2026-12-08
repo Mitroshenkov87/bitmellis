@@ -33,6 +33,7 @@ import org.proninyaroslav.libretorrent.ui.shell.tor.BridgeMode
 import org.proninyaroslav.libretorrent.ui.shell.tor.TorBridges
 import org.proninyaroslav.libretorrent.ui.shell.tor.TorManager
 import org.proninyaroslav.libretorrent.ui.shell.tor.TorState
+import org.proninyaroslav.libretorrent.ui.shell.tor.TorUi
 
 /**
  * Settings > Site browser: home page (the shell's own pref, same as the
@@ -77,8 +78,12 @@ class SiteBrowserSettingsFragment : CustomPreferenceFragment() {
 
     private fun initTor() {
         val context = requireContext().applicationContext
+        // Restored fragments are created before MainShellActivity.onCreate's
+        // TorManager.init: load the persisted switch into the state holder here
+        // too (idempotent), so switch, status and onion agree from the start.
+        TorManager.init(context)
         findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_site_tor_enabled))?.let { p ->
-            p.isChecked = TorManager.isEnabled(context)
+            p.isChecked = TorManager.ui.value.enabled
             p.setOnPreferenceChangeListener { _, newValue ->
                 TorManager.setEnabled(context, newValue == true)
                 true
@@ -106,6 +111,18 @@ class SiteBrowserSettingsFragment : CustomPreferenceFragment() {
             BridgeMode.CUSTOM -> R.string.tor_bridges_custom
         }
     )
+
+    /**
+     * The switch, the status row and New identity are all (re)bound from
+     * [TorManager.ui] on every emission and every time the page is started
+     * (repeatOnLifecycle re-collects), never from a cached preference value.
+     */
+    private fun renderTor(ui: TorUi) {
+        findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_site_tor_enabled))
+            ?.let { if (it.isChecked != ui.enabled) it.isChecked = ui.enabled }
+        renderTorState(ui.phase)
+        TorManager.logUi("settings", ui)
+    }
 
     private fun renderTorState(state: TorState) {
         val status = when (state) {
@@ -210,7 +227,7 @@ class SiteBrowserSettingsFragment : CustomPreferenceFragment() {
         binding.appBar.setTitle(R.string.settings_section_site_browser)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                TorManager.state.collect { renderTorState(it) }
+                TorManager.ui.collect { renderTor(it) }
             }
         }
     }

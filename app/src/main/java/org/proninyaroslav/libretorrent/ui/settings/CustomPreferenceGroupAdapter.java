@@ -52,10 +52,23 @@ public class CustomPreferenceGroupAdapter extends PreferenceGroupAdapter {
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder, int position) {
         super.onBindViewHolder(holder, position);
 
-        if (getItem(position) instanceof PreferenceCategory) {
+        var item = getItem(position);
+        if (item instanceof PreferenceCategory) {
             stylizePreferenceCategory(holder);
         } else {
             stylizePreference(holder);
+            // fix18: the site-browser Tor switch note and the live Tor status
+            // (error reasons) may need more than two lines on narrow phones or
+            // with large fonts; never cut them.
+            TextView summary = holder.itemView.findViewById(android.R.id.summary);
+            if (summary != null && item != null && item.getKey() != null) {
+                var res = holder.itemView.getResources();
+                var key = item.getKey();
+                if (key.equals(res.getString(R.string.pref_key_site_tor_enabled))
+                        || key.equals(res.getString(R.string.pref_key_site_tor_status))) {
+                    summary.setMaxLines(4);
+                }
+            }
         }
     }
 

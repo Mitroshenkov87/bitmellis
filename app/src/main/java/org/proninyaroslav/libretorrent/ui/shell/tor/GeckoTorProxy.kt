@@ -57,7 +57,7 @@ object GeckoTorProxy {
     val canLoad: Boolean
         get() {
             if (!TorManager.wantsTor()) return true
-            val s = TorManager.state.value
+            val s = TorManager.phase
             return s is TorState.Connected && appliedMode == "tor" && appliedPort == s.socksPort
         }
 
@@ -145,7 +145,7 @@ object GeckoTorProxy {
 
     private fun desired(): Pair<String, Int> {
         if (!TorManager.wantsTor()) return "direct" to 0
-        val s = TorManager.state.value
+        val s = TorManager.phase
         return if (s is TorState.Connected) "tor" to s.socksPort else "block" to 0
     }
 
