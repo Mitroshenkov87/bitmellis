@@ -145,11 +145,22 @@ private fun TabStrip(onOpenSites: () -> Unit) {
             Surface(
                 onClick = { BrowserStore.selectTab(index) },
                 color = if (selected) {
-                    MaterialTheme.colorScheme.secondaryContainer
+                    MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MaterialTheme.colorScheme.surface
                 },
-                shape = MaterialTheme.shapes.small
+                contentColor = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                border = if (selected) {
+                    androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                } else {
+                    null
+                },
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.testTag(if (selected) "browser_tab_selected" else "browser_tab")
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -229,7 +240,7 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
                     size = 30.dp,
                     modifier = Modifier
                         .padding(start = 4.dp)
-                        .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
+                        .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
                         .semantics { contentDescription = context.getString(R.string.sites_site_icon) }
                         .testTag("browser_site_icon")
                 )
@@ -351,6 +362,7 @@ private fun AddressBar(
                         MaterialTheme.colorScheme.surfaceContainerHighest,
                         RoundedCornerShape(24.dp)
                     )
+                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp))
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart
             ) {

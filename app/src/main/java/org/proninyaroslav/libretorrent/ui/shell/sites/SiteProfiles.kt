@@ -22,6 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.ColorUtils
 import com.mitroshenkov.bitmellis.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.proninyaroslav.libretorrent.ui.shell.BrowserStore
@@ -124,6 +129,7 @@ object SiteProfiles {
     private var loaded = false
     private var appContext: Context? = null
     private val io = Executors.newSingleThreadExecutor()
+    private val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Loads the store once (small file; main thread). Idempotent. */
     fun ensureLoaded(context: Context) {
@@ -241,6 +247,47 @@ object SiteProfiles {
         if (profile.id == activeId) applyAccent(profile)
         save(context)
         Log.i(TAG, "edit: id=${profile.id} name=${profile.name} home=${profile.homeUrl}")
+    }
+
+    fun updateAfterLateFetch(
+        context: Context,
+        id: String,
+        homeUrl: String,
+        updateName: Boolean,
+        updateAccent: Boolean,
+    ) {
+        val app = context.applicationContext
+        fetchScope.launch {
+            try {
+                val meta = SiteMetaFetcher.fetch(homeUrl)
+                withContext(Dispatchers.Main) {
+                    val current = profiles.firstOrNull { it.id == id && it.homeUrl == homeUrl }
+                        ?: return@withContext
+                    val keepPresetIcon = current.iconSource?.startsWith(PRESET_PREFIX) == true
+                    val icon = if (meta.iconSource != "fallback" && !keepPresetIcon) {
+                        saveIcon(app, id, meta.icon)
+                    } else {
+                        null
+                    }
+                    update(
+                        app,
+                        current.copy(
+                            name = if (updateName) {
+                                meta.title?.trim()?.ifBlank { null } ?: hostOf(meta.finalUrl)
+                            } else {
+                                current.name
+                            },
+                            accentColor = if (updateAccent) meta.themeColor else current.accentColor,
+                            iconSource = icon ?: current.iconSource,
+                            themeColor = meta.themeColor ?: current.themeColor,
+                        )
+                    )
+                    Log.i(TAG, "update: id=$id after late fetch")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "late fetch failed: id=$id url=$homeUrl", e)
+            }
+        }
     }
 
     /** Deletes an own profile; deleting the active one falls back to the default. */

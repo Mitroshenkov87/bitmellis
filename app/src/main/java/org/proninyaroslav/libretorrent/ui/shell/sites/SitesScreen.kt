@@ -19,18 +19,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -256,7 +258,13 @@ fun SitesScreen(
 
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 112.dp),
-                contentPadding = PaddingValues(12.dp),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    top = 12.dp,
+                    end = 12.dp,
+                    bottom = 92.dp + WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                        .asPaddingValues().calculateBottomPadding(),
+                ),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
@@ -476,7 +484,8 @@ private fun PresetTile(profile: SiteProfile, active: Boolean, onClick: () -> Uni
                 color = if (active) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                minLines = 2,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -606,10 +615,10 @@ private fun AccentPicker(
     Column {
         Text(stringResource(R.string.sites_accent), style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(bottom = 6.dp))
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.horizontalScroll(rememberScrollState())
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Swatch(color = 0xFFF2A91E.toInt(), selected = selected == null,
                 label = stringResource(R.string.sites_accent_default)) { onSelect(null) }
@@ -687,7 +696,13 @@ private fun SiteDialogFrame(
     buttons: @Composable () -> Unit,
     body: @Composable () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        )
+    ) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -697,6 +712,8 @@ private fun SiteDialogFrame(
                 .fillMaxWidth(0.94f)
                 .widthIn(max = 560.dp)
                 .padding(vertical = 16.dp)
+                .imePadding()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
         ) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
@@ -730,6 +747,7 @@ private fun AddSiteDialog(onDismiss: () -> Unit) {
     var fetching by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var meta by remember { mutableStateOf<SiteMeta?>(null) }
+    var fetchedTarget by rememberSaveable { mutableStateOf<String?>(null) }
     var showSuggest by remember { mutableStateOf(true) }
 
     fun fetch() {
@@ -743,10 +761,13 @@ private fun AddSiteDialog(onDismiss: () -> Unit) {
         showSuggest = false
         fetching = true
         error = null
+        meta = null
+        fetchedTarget = null
         scope.launch {
             try {
                 val m = withContext(Dispatchers.IO) { SiteMetaFetcher.fetch(target) }
                 meta = m
+                fetchedTarget = target
                 presetIcon = null
                 if (!nameEdited) name = m.title ?: SiteProfiles.hostOf(m.finalUrl)
                 if (!accentPicked) accent = m.themeColor
@@ -759,7 +780,6 @@ private fun AddSiteDialog(onDismiss: () -> Unit) {
         }
     }
 
-    val home = SiteProfiles.normalizeUrl(url)
     SiteDialogFrame(
         title = stringResource(R.string.sites_add_title),
         tag = "add_site_dialog",
@@ -769,21 +789,35 @@ private fun AddSiteDialog(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.cancel))
             }
             Button(
-                enabled = home != null && !fetching,
                 onClick = {
-                    val target = home ?: return@Button
+                    focus.clearFocus()
+                    keyboard?.hide()
+                    val target = SiteProfiles.normalizeUrl(url)
+                    if (target == null) {
+                        error = context.getString(R.string.sites_invalid_url)
+                        return@Button
+                    }
                     if (SiteProfiles.hasHomeUrl(target)) {
-                        Toast.makeText(context, R.string.sites_duplicate, Toast.LENGTH_SHORT).show()
-                    } else {
-                        val m = meta?.takeIf { it.iconSource != "fallback" }
-                        SiteProfiles.add(
+                        error = context.getString(R.string.sites_duplicate)
+                        return@Button
+                    }
+                    val matchingMeta = meta?.takeIf { fetchedTarget == target }
+                    val profile = SiteProfiles.add(
+                        context,
+                        name = name.trim(),
+                        homeUrl = target,
+                        accent = accent,
+                        themeColor = matchingMeta?.themeColor,
+                        icon = matchingMeta?.takeIf { it.iconSource != "fallback" }?.icon,
+                        presetIconSource = presetIcon,
+                    )
+                    if (matchingMeta == null) {
+                        SiteProfiles.updateAfterLateFetch(
                             context,
-                            name = name.trim(),
+                            id = profile.id,
                             homeUrl = target,
-                            accent = accent,
-                            themeColor = meta?.themeColor ?: accent,
-                            icon = m?.icon,
-                            presetIconSource = presetIcon,
+                            updateName = !nameEdited,
+                            updateAccent = !accentPicked,
                         )
                     }
                     onDismiss()
@@ -900,6 +934,8 @@ private fun AddSiteDialog(onDismiss: () -> Unit) {
 @Composable
 private fun EditSiteDialog(profile: SiteProfile, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var name by rememberSaveable(profile.id) { mutableStateOf(profile.name) }
     var url by rememberSaveable(profile.id) { mutableStateOf(profile.homeUrl) }
     var accent by rememberSaveable(profile.id) { mutableStateOf(profile.accentColor) }
@@ -914,6 +950,8 @@ private fun EditSiteDialog(profile: SiteProfile, onDismiss: () -> Unit) {
             }
             Button(
                 onClick = {
+                    focus.clearFocus()
+                    keyboard?.hide()
                     val home = SiteProfiles.normalizeUrl(url)
                     if (home == null) {
                         urlError = true

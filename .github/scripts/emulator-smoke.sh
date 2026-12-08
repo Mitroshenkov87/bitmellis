@@ -58,11 +58,12 @@
 #      theme #5443b8 in logcat "SiteProfiles: fetch:"), one retry, then
 #      fallback https://webtorrent.io/free-torrents -> 10c-add-site; URL text
 #      is read back/retyped once, Save is verified/retried once;
-#      s3 switch -> Site tab loads the host, "accent: raw=#5443b8" (or an
-#      accent line for the fallback), site icon -> 10d-site-reskinned, Edit
-#      site -> 10e-edit-site (Back), 10f-sites-landscape; s4 Delete + confirm
-#      "Delete" -> row gone, default profile active -> 10g-sites-after-delete;
-#      back to the list. Whole step bounded (> 300 s = FAIL).
+#      s3 switch -> Site tab loads the host, a non-default applied accent and
+#      site icon -> 10d-site-reskinned, Edit site -> 10e-edit-site (Back),
+#      10f-sites-landscape; s4 Delete + confirm -> row gone, default active,
+#      10g on the Sites list, then 10h-site-default-look on the Site tab;
+#      s5 checks Import/Export pack menu entries without opening SAF. Raw
+#      SiteProfiles logs are saved per operation. s1-s4: 300 s; s5: +90 s.
 #   h) wait for completion, Library lists the file, play it from there
 #                                -> 05b-library, 05d-library-playing
 #   i) BitTorrent v2: a synthetic v2-only (urn:btmh) and a hybrid (btih+btmh)
@@ -2172,7 +2173,7 @@ SETTINGS_SECTIONS=(
   "Player|text:Seek step|09c-settings-player"
   "Site browser|text:Home page|09d-settings-sitebrowser"
   "Appearance|text:Theme|09e-settings-appearance"
-  "Advanced|contains:POSIX|09f-settings-advanced"
+  "Advanced|text:Storage and disk I/O|09f-settings-advanced|text:Connection"
 )
 
 # settings_header_q <title>: query for a top-level section row.
@@ -2297,9 +2298,10 @@ check_settings_reachable() {
   sleep 2
 
   # Each section: fresh dump, open, verify its page row, shot, back.
-  local name marker sname ok=0 bad=0 details="" res two_pane
+  local name marker sname extra ok=0 bad=0 details="" res two_pane
   for entry in "${SETTINGS_SECTIONS[@]}"; do
-    IFS='|' read -r name marker sname <<< "${entry}"
+    IFS='|' read -r name marker sname extra <<< "${entry}"
+    extra="${extra:-}"
     if ! open_settings_top; then
       shot "${sname}"
       bad=$((bad + 1)); details="${details}${name}: Settings top level not reachable; "
@@ -2327,6 +2329,12 @@ check_settings_reachable() {
     if ! find_node "$(settings_marker_q "${marker}")" > /dev/null; then
       bad=$((bad + 1))
       details="${details}${name}: '${marker#*:}' not shown (texts: $(text_lines | head -n 6 | tr '\n' ',' | cut -c1-90)); "
+      ash input keyevent KEYCODE_BACK; sleep 2
+      continue
+    fi
+    if [ -n "${extra}" ] && ! find_node "$(settings_marker_q "${extra}")" > /dev/null; then
+      bad=$((bad + 1))
+      details="${details}${name}: '${extra#*:}' not shown; "
       ash input keyevent KEYCODE_BACK; sleep 2
       continue
     fi
@@ -2522,24 +2530,53 @@ step_f
 #    Never taps a torrent Delete: the only Delete taps here go through
 #    tap_site_control, which requires the Sites screen / its own confirm
 #    dialog (Compose test tags) and no torrent delete dialog on screen.
-#    Bounded: more than S_BUDGET seconds for the whole step is a FAIL.
+#    Bounded: S_BUDGET for s1-s4, plus S5_BUDGET for the pack-menu check.
 # ---------------------------------------------------------------------------
 SITES_SCREEN_Q='tag:sites_screen'
 SITES_BUTTON_Q='tag:browser_sites_button || text:Sites && notin:header_fragment && notin:sites_screen'
 SITES_PRESETS=("Internet Archive" "Academic Torrents" "Linuxtracker" "etree.org")
 S_BUDGET=300
+S5_BUDGET=90
 S_START=0
+SITE_LOG_MARK=0
+SITE_LOG_FILE=""
 
 s_over() { [ $((SECONDS - S_START)) -ge "${S_BUDGET}" ]; }
 
+# One tag filter and one global silent filter work with both the emulator's
+# brief and threadtime formatters. Do not repeat the same tag with -s: run15's
+# '-s SiteProfiles:I SiteProfiles:W' reader returned no lines even though the
+# full threadtime log contained every fetch result.
 site_log_lines() {
-  a logcat -d -v brief -s SiteProfiles:I SiteProfiles:W | tr -d '\r' | grep 'SiteProfiles' || true
+  a logcat -d -v threadtime SiteProfiles:V '*:S' | tr -d '\r' \
+    | awk 'index($0, "SiteProfiles:") { print }'
 }
-# Line-count marks avoid quoting a device timestamp through adb shell.
-site_mark() { site_log_lines | wc -l | tr -d ' '; }
-# site_log_since <mark>: SiteProfiles lines after the marked line count.
-site_log_since() {
-  site_log_lines | tail -n +$(($1 + 1))
+
+# Clear immediately before an operation. If the image forbids clearing, use a
+# whole-buffer line-count mark; all reads still go through the same reader.
+site_begin_log() {
+  local step="$1"
+  SITE_LOG_FILE="${OUT}/sites-log-${step}.txt"
+  SITE_LOG_MARK=0
+  : > "${SITE_LOG_FILE}"
+  if a logcat -c >> "${LOG}" 2>&1; then
+    log "${step}: logcat buffer cleared"
+  else
+    SITE_LOG_MARK="$(site_log_lines | awk 'NF { n++ } END { print n + 0 }')"
+    log "${step}: logcat clear blocked; using whole-buffer mark ${SITE_LOG_MARK}"
+  fi
+}
+
+# Read, save the raw filtered log, and print only this operation's lines.
+site_log_read() {
+  local all
+  all="$(site_log_lines)"
+  printf '%s\n' "${all}" > "${SITE_LOG_FILE}"
+  if [ "${SITE_LOG_MARK}" -gt 0 ]; then
+    printf '%s\n' "${all}" | tail -n "+$((SITE_LOG_MARK + 1))"
+  else
+    printf '%s\n' "${all}"
+  fi
 }
 
 # sites_missing_presets: SITES_PRESETS not in the LAST dump (comma list).
@@ -2650,35 +2687,35 @@ site_type_url() {
   return 1
 }
 
-# sites_fetch_try <url> <title-re> <theme|""> <seconds>: in the open Add
-# site dialog, type and verify the URL, start Fetch (Enter, else the Fetch
-# button) and wait for the app's "fetch: url=" / "fetch failed" line.
-# Returns 0 = all checks ok, 1 = fetched but a check failed, 2 = input/fetch
-# failed or timed out.
+# sites_fetch_try <url> <title-re> <theme|""> <seconds> <log-id>: type and
+# verify the URL, clear logcat immediately before the attempt, start Fetch and
+# poll the app's own result. Returns 0 = all checks ok, 1 = metadata check
+# failed, 2 = no successful fetch, 3 = URL input failed (never fall back on 3).
 sites_fetch_try() {
-  local url="$1" title_re="$2" theme="$3" t="$4" mark end line="" ok=0
+  local url="$1" title_re="$2" theme="$3" t="$4" log_id="$5" end line="" ok=0
   S_FETCH_NOTE=""
   if ! site_type_url "${url}"; then
     [ -n "${S_FETCH_NOTE}" ] || S_FETCH_NOTE="Add site URL field (tag add_site_url) not found"
-    return 2
+    return 3
   fi
-  mark="$(site_mark)"
+  site_begin_log "s2-${log_id}"
   ash input keyevent KEYCODE_ENTER
   sleep 3
-  if ! site_log_since "${mark}" | grep -q 'fetch start'; then
-    log "s2: Enter did not start a fetch; tapping Fetch"
+  if ! site_log_read | grep -q 'fetch start:'; then
+    log "s2: Enter did not start a fetch; tapping Fetch once"
     dump_ui_hard > /dev/null || true
     tap_node_fresh "tag:add_site_fetch || text:Fetch" || true
   fi
   end=$((SECONDS + t))
   while [ "${SECONDS}" -lt "${end}" ]; do
-    line="$(site_log_since "${mark}" | grep -E 'fetch: url=|fetch failed' | tail -n 1)"
+    line="$(site_log_read | grep -E 'fetch: url=|fetch failed: url=' \
+      | grep -F "${url}" | tail -n 1 | sed -E 's/^.*SiteProfiles: *//')"
     [ -n "${line}" ] && break
     sleep 2
   done
-  line="${line#*: }"
+  site_log_read > /dev/null
   if [ -z "${line}" ]; then
-    S_FETCH_NOTE="${url}: no fetch result within ${t}s"
+    S_FETCH_NOTE="${url}: no fetch result within ${t}s (raw sites-log-s2-${log_id}.txt)"
     return 2
   fi
   if printf '%s' "${line}" | grep -q 'fetch failed'; then
@@ -2706,10 +2743,10 @@ sites_fetch_try() {
 
 step_s() {
   S_START=${SECONDS}
-  local s1="" s2="" s3="" s4="" missing note site_url="" site_host="" site_title_re="" site_theme=""
-  local r1=FAIL r2=FAIL r3=FAIL r4=FAIL rc mark
+  local s1="" s2="" s3="" s4="" s5="" missing note site_url="" site_host="" site_title_re="" site_theme=""
+  local r1=FAIL r2=FAIL r3=FAIL r4=FAIL r5=FAIL rc
   if ! ensure_app "s) site profiles"; then
-    for r in "s1) sites presets" "s2) add site fosstorrents" "s3) switch profile" "s4) delete profile"; do
+    for r in "s1) sites presets" "s2) add site fosstorrents" "s3) switch profile" "s4) delete profile" "s5) site packs export/import"; do
       record "${r}" FAIL "skipped: app not healthy"
     done
     record "s) site profiles" FAIL "skipped: app not healthy"
@@ -2743,18 +2780,6 @@ step_s() {
     else
       s1="${s1}; same screen from the Site tab's 'Sites' button"
     fi
-    # Menu items (pickers are never opened in CI).
-    if tap_site_control sites_menu; then
-      sleep 1
-      dump_ui > /dev/null || true
-      local menu_ok=1
-      find_node "text:Import pack" > /dev/null || menu_ok=0
-      find_node "text:Export pack" > /dev/null || menu_ok=0
-      s1="${s1}; menu Import/Export pack $([ "${menu_ok}" -eq 1 ] && echo listed || echo MISSING)"
-      ash input keyevent KEYCODE_BACK; sleep 1
-      dump_ui_hard > /dev/null || true
-      find_node "${SITES_SCREEN_Q}" > /dev/null || open_sites_tab > /dev/null 2>&1 || true
-    fi
   else
     shot 10b-sites-from-tab
     r1=FAIL
@@ -2766,24 +2791,34 @@ step_s() {
   dump_ui_hard > /dev/null || true
   if find_node "${SITES_SCREEN_Q}" > /dev/null && tap_site_control sites_add \
     && sleep 2 && dump_ui_hard > /dev/null && find_node "tag:add_site_dialog || text:Add site" > /dev/null; then
-    site_url="https://fosstorrents.com"; site_host="fosstorrents.com"; site_title_re="FOSS"; site_theme="#5443b8"
-    sites_fetch_try "${site_url}" "${site_title_re}" "${site_theme}" 25; rc=$?
-    note="fosstorrents: ${S_FETCH_NOTE}"
+    local primary=1 save_input_ok=1
+    site_url="https://fosstorrents.com"; site_host="fosstorrents.com"; site_title_re="FOSS|Free Open-Source"; site_theme="#5443b8"
+    sites_fetch_try "${site_url}" "${site_title_re}" "${site_theme}" 25 1; rc=$?
+    note="primary: ${S_FETCH_NOTE}"
     if [ "${rc}" -eq 2 ] && ! s_over; then
-      log "s2: fosstorrents fetch failed (${S_FETCH_NOTE}); retrying once"
-      sites_fetch_try "${site_url}" "${site_title_re}" "${site_theme}" 20; rc=$?
+      log "s2: primary fetch failed (${S_FETCH_NOTE}); retrying once"
+      sites_fetch_try "${site_url}" "${site_title_re}" "${site_theme}" 20 2; rc=$?
       note="${note}; retry: ${S_FETCH_NOTE}"
     fi
     if [ "${rc}" -eq 2 ] && ! s_over; then
-      log "s2: fosstorrents unreachable; falling back to webtorrent.io/free-torrents"
+      log "s2: primary site returned no successful fetch after two tries; using fallback"
+      primary=0
       site_url="https://webtorrent.io/free-torrents"; site_host="webtorrent.io"; site_title_re="WebTorrent"; site_theme=""
-      sites_fetch_try "${site_url}" "${site_title_re}" "" 20; rc=$?
+      sites_fetch_try "${site_url}" "${site_title_re}" "" 20 fallback; rc=$?
       note="${note}; FALLBACK webtorrent.io: ${S_FETCH_NOTE}"
     fi
-    shot 10c-add-site
+    # Catch a final composing-character drop after the fetch as well as the
+    # initial input. Back hides the IME only when it covers both dialog actions.
+    site_type_url "${site_url}" || save_input_ok=0
     dump_ui_hard > /dev/null || true
+    if ! find_node "tag:add_site_save" > /dev/null || ! find_node "tag:add_site_cancel" > /dev/null; then
+      ash input keyevent KEYCODE_BACK
+      sleep 2
+      dump_ui_hard > /dev/null || true
+    fi
+    shot 10c-add-site
     local save_attempt saved=0 row_found=0
-    if find_node "tag:add_site_dialog" > /dev/null; then
+    if [ "${save_input_ok}" -eq 1 ] && find_node "tag:add_site_dialog" > /dev/null; then
       for save_attempt in 1 2; do
         [ "${save_attempt}" -eq 2 ] && log "s2: Add site dialog is still open; retrying Save once"
         tap_node_fresh "tag:add_site_save || text:Save" || break
@@ -2808,14 +2843,14 @@ step_s() {
       done
     fi
     if [ "${row_found}" -eq 1 ]; then
-      if [ "${rc}" -eq 0 ]; then
+      if [ "${rc}" -eq 0 ] && [ "${primary}" -eq 1 ]; then
         r2=PASS
-        s2="site used: ${site_host}; saved, listed under Your sites; ${note}"
+        s2="site used: ${site_host}; primary title + non-fallback icon + ${site_theme} verified; saved and listed; ${note}"
       else
-        s2="site used: ${site_host}; saved but metadata incomplete; ${note}"
+        s2="site used: ${site_host}; saved but primary metadata incomplete (primary=${primary}); ${note}"
       fi
     else
-      s2="site used: ${site_host}; after Save dialog_closed=${saved}, no own site row (tag site_row) listed; ${note}"
+      s2="site used: ${site_host}; after Save dialog_closed=${saved}, input_ok=${save_input_ok}, no own site row (tag site_row) listed; ${note}"
       find_node "tag:add_site_dialog" > /dev/null && { ash input keyevent KEYCODE_BACK; sleep 1; }
     fi
   else
@@ -2827,24 +2862,28 @@ step_s() {
   # --- s3: switch, reskin, edit screen, landscape --------------------------
   dump_ui_hard > /dev/null || true
   if [ -n "${site_host}" ] && find_node "tag:site_row || tag:site_row_active" > /dev/null; then
-    mark="$(site_mark)"
+    site_begin_log s3
     tap_site_control site_row || tap_site_control site_row_active || true
-    local end=$((SECONDS + 30)) loaded=0 accent_ok=1 icon_ok=0 host_re="${site_host//./\\.}"
+    local end=$((SECONDS + 30)) loaded=0 accent_ok=0 icon_ok=0 host_re="${site_host//./\\.}" accent_line=""
     while [ "${SECONDS}" -lt "${end}" ]; do
       if dump_ui_hard > /dev/null && ! find_node "${SITES_SCREEN_Q}" > /dev/null \
         && find_node "tag:browser_address_bar && contains:${host_re} || contains:${host_re}" > /dev/null; then
-        loaded=1; break
+        loaded=1
       fi
+      accent_line="$(site_log_read | grep 'accent:' | tail -n 1 | sed -E 's/^.*SiteProfiles: *//')"
+      if [ -n "${site_theme}" ]; then
+        printf '%s' "${accent_line}" | grep -Eqi "accent: raw=${site_theme} applied=#[0-9a-f]{6}" && accent_ok=1
+      else
+        printf '%s' "${accent_line}" | grep -Eqi 'accent: raw=#[0-9a-f]{6} applied=#[0-9a-f]{6}' && accent_ok=1
+      fi
+      [ "${loaded}" -eq 1 ] && [ "${accent_ok}" -eq 1 ] && break
       sleep 2
     done
+    site_log_read > /dev/null
     find_node "text:Site icon || tag:browser_site_icon" > /dev/null && icon_ok=1
-    if [ -n "${site_theme}" ]; then
-      site_log_since "${mark}" | grep -qi "accent: raw=${site_theme}" || accent_ok=0
-    else
-      site_log_since "${mark}" | grep -q 'accent:' || accent_ok=0
-    fi
+    # Site tab, loaded host and applied accent are all confirmed before 10d.
     shot 10d-site-reskinned
-    s3="home ${site_host} loaded=${loaded}, site icon=${icon_ok}, accent log=${accent_ok} ($(site_log_since "${mark}" | grep -m1 'accent:' | sed 's/.*accent:/accent:/' | cut -c1-80))"
+    s3="home ${site_host} loaded=${loaded}, site icon=${icon_ok}, non-default applied accent=${accent_ok} (${accent_line:-none}; raw sites-log-s3.txt)"
     # Edit screen (never saved).
     local edit_ok=0
     if open_sites_tab && tap_site_control site_edit && sleep 2 && dump_ui_hard > /dev/null; then
@@ -2887,30 +2926,25 @@ step_s() {
   find_node "${SITES_SCREEN_Q}" > /dev/null || open_sites_tab > /dev/null 2>&1 || true
   dump_ui_hard > /dev/null || true
   if find_node "tag:site_delete" > /dev/null; then
-    mark="$(site_mark)"
+    site_begin_log s4
     if tap_site_control site_delete && sleep 2 && dump_ui_hard > /dev/null \
       && find_node "tag:site_delete_dialog || text:Delete site\\?" > /dev/null \
       && tap_site_control site_delete_confirm; then
       sleep 3
       dump_ui_hard > /dev/null || true
+      site_log_read > /dev/null
       local gone=0 def=0
       if ! find_node "tag:site_row || tag:site_row_active" > /dev/null; then gone=1; fi
       if find_node "tag:site_default_row_active" > /dev/null \
-        || site_log_since "${mark}" | grep -q 'switch: id=default'; then
+        || site_log_read | grep -q 'switch: id=default'; then
         def=1
       fi
-      if [ "${def}" -eq 0 ] && find_node "tag:site_default_row" > /dev/null; then
-        tap_site_control site_default_row || true
-        sleep 2
-        note=" (switched back to the default profile by hand)"
-      else
-        note=""
-      fi
+      note="$(site_log_read | grep -m1 -E 'accent:|switch: id=default' | sed -E 's/^.*SiteProfiles: *//' | cut -c1-100)"
       if [ "${gone}" -eq 1 ] && [ "${def}" -eq 1 ]; then
         r4=PASS
-        s4="profile deleted (confirm 'Delete'), gone from Your sites, default profile active again ($(site_log_since "${mark}" | grep -m1 -E 'accent:' | sed 's/.*accent:/accent:/' | cut -c1-60))"
+        s4="profile deleted, row gone from the Sites list, default active (${note:-default row active}; raw sites-log-s4.txt)"
       else
-        s4="after delete: row gone=${gone}, default active=${def}${note}"
+        s4="after delete: row gone=${gone}, default active=${def}; ${note:-no switch log}"
       fi
     else
       s4="Delete or its confirm dialog (tag site_delete_confirm) not reachable (texts: $(text_lines | head -n 8 | tr '\n' ';' | cut -c1-140))"
@@ -2918,24 +2952,49 @@ step_s() {
     fi
   else
     s4="no own site with a Delete button (tag site_delete) on the Sites screen"
-    dump_ui_hard > /dev/null && find_node "tag:site_default_row" > /dev/null \
-      && tap_site_control site_default_row || true
   fi
+  # This shot is deliberately taken while the Sites list is still visible.
   shot 10g-sites-after-delete
   record "s4) delete profile" "${r4}" "${s4}"
+
+  # Only now return to the Site tab for the separate default-look evidence.
+  dump_ui_hard > /dev/null || true
+  find_node "tag:sites_back" > /dev/null && tap_site_control sites_back
+  sleep 2
+  dump_ui_hard > /dev/null || true
+  shot 10h-site-default-look
+  local s14_took=$((SECONDS - S_START))
+
+  # --- s5: pack entry points only; no fragile SAF picker automation --------
+  local s5_start=${SECONDS} menu_ok=0
+  if open_sites_tab && tap_site_control sites_menu; then
+    sleep 1
+    dump_ui > /dev/null || true
+    if find_node "text:Import pack" > /dev/null && find_node "text:Export pack" > /dev/null; then
+      menu_ok=1
+    fi
+    ash input keyevent KEYCODE_BACK; sleep 1
+  fi
+  local s5_took=$((SECONDS - s5_start))
+  if [ "${menu_ok}" -eq 1 ] && [ "${s5_took}" -le "${S5_BUDGET}" ]; then
+    r5=PASS
+    s5="Import pack / Export pack menu items exist; SAF Save/Open not driven; pack JVM tests skipped because offline unit tests were not already available on this box"
+  else
+    s5="menu_ok=${menu_ok}, took=${s5_took}s (budget ${S5_BUDGET}s); SAF picker not driven and no offline pack JVM test added"
+  fi
+  record "s5) site packs export/import" "${r5}" "${s5}"
 
   # Leave: Sites screen closed, torrent list, natural rotation.
   dump_ui_hard > /dev/null || true
   find_node "tag:sites_back" > /dev/null && tap_site_control sites_back
   to_torrent_list > /dev/null 2>&1 || true
 
-  local took=$((SECONDS - S_START))
-  if [ "${took}" -gt "${S_BUDGET}" ]; then
-    record "s) site profiles" FAIL "step took ${took}s (> ${S_BUDGET}s budget); s1=${r1} s2=${r2} s3=${r3} s4=${r4}"
-  elif [ "${r1}${r2}${r3}${r4}" = "PASSPASSPASSPASS" ]; then
-    record "s) site profiles" PASS "presets, add (${site_host}), switch + reskin, edit, landscape, delete in ${took}s"
+  if [ "${s14_took}" -gt "${S_BUDGET}" ]; then
+    record "s) site profiles" FAIL "s1-s4 took ${s14_took}s (> ${S_BUDGET}s budget); s1=${r1} s2=${r2} s3=${r3} s4=${r4} s5=${r5}"
+  elif [ "${r1}${r2}${r3}${r4}${r5}" = "PASSPASSPASSPASSPASS" ]; then
+    record "s) site profiles" PASS "presets, add (${site_host}), visible reskin, edit, landscape, delete + pack menus in ${s14_took}s + ${s5_took}s"
   else
-    record "s) site profiles" FAIL "s1=${r1} s2=${r2} s3=${r3} s4=${r4} (${took}s)"
+    record "s) site profiles" FAIL "s1=${r1} s2=${r2} s3=${r3} s4=${r4} s5=${r5} (s1-s4 ${s14_took}s, s5 ${s5_took}s)"
   fi
 }
 step_s
