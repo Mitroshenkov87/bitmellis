@@ -1,0 +1,416 @@
+/*
+ * This file is part of SiteTorrent, a fork of LibreTorrent.
+ *
+ * SiteTorrent is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+package org.proninyaroslav.libretorrent.ui.shell
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.FileProvider
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.navigation.fragment.NavHostFragment
+import org.proninyaroslav.libretorrent.MainActivity
+import org.proninyaroslav.libretorrent.R
+import org.proninyaroslav.libretorrent.ui.NavBarFragment
+import org.proninyaroslav.libretorrent.ui.shell.player.MiniPlayerBar
+import org.proninyaroslav.libretorrent.ui.shell.player.PlayerController
+import org.proninyaroslav.libretorrent.ui.shell.player.PlayerOverlay
+import java.io.File
+
+private enum class ShellTab { SITE, DOWNLOADS, LIBRARY }
+
+/**
+ * SiteTorrent launcher activity: an adaptive Compose shell (Material 3
+ * NavigationSuiteScaffold — bottom bar on compact width, navigation rail on
+ * medium/expanded width) around LibreTorrent's original UI.
+ *
+ * Extends [MainActivity] and reuses its whole navigation host (root nav graph)
+ * for the Downloads section, so the torrent list, add-torrent flow, settings
+ * and all other existing screens work unchanged. The View-based content
+ * (nav host + Downloads-section actions) is inflated by [getContentViewLayout]
+ * and re-parented into the scaffold's content area at composition time.
+ *
+ * Rotation recreates the activity (no configChanges): tabs, player and engine
+ * live in app-wide singletons, the selected section is rememberSaveable, and
+ * resource-qualified layouts (layout-sw600dp-land etc.) re-inflate correctly.
+ */
+class MainShellActivity : MainActivity(), BrowserActionHandler {
+
+    // Hoisted from the shell composition (rememberSaveable); survives rotation.
+    private var tabState: MutableState<ShellTab>? = null
+    private val innerDestIsHome = mutableStateOf(true)
+    private lateinit var contentHost: View
+    private lateinit var navHostContainer: View
+    private lateinit var sectionActions: ComposeView
+
+    override fun getContentViewLayout(): Int = R.layout.activity_main_shell
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        BrowserStore.actionHandler = this
+        BrowserStore.ensureTab(applicationContext)
+
+        contentHost = findViewById(R.id.shell_content_host)
+        navHostContainer = findViewById(R.id.nav_host_fragment)
+        sectionActions = findViewById(R.id.shell_section_actions)
+        val shellRoot = findViewById<ComposeView>(R.id.shell_root)
+        val playerOverlay = findViewById<ComposeView>(R.id.player_overlay)
+
+        // A torrent-flow intent (magnet/.torrent VIEW or SEND, e.g. from adb or
+        // another app) opens the add-torrent flow on the Downloads section.
+        val startInDownloads = isTorrentFlowIntent(intent)
+
+        shellRoot.setContent {
+            SiteTorrentTheme {
+                val tab = rememberSaveable {
+                    mutableStateOf(if (startInDownloads) ShellTab.DOWNLOADS else ShellTab.SITE)
+                }
+                tabState = tab
+                ShellScaffold(
+                    selected = tab.value,
+                    onSelect = ::selectShellTab,
+                    contentHost = contentHost,
+                    onPlay = ::onLibraryPlay
+                )
+                FirstRunHomePageDialog()
+            }
+        }
+        playerOverlay.setContent {
+            SiteTorrentTheme {
+                PlayerOverlay()
+            }
+        }
+        sectionActions.setContent {
+            SiteTorrentTheme {
+                DownloadsSectionActions(
+                    onFeeds = { findCurrentNavBarFragment()?.navigateTo(R.id.feed_nav) },
+                    onSettings = { findCurrentNavBarFragment()?.navigateTo(R.id.settings_nav) }
+                )
+            }
+        }
+        updateSectionVisibility()
+
+        // LibreTorrent's inner bottom bar (Torrents / RSS / Settings) is hidden:
+        // the shell suite is the only navigation; Feeds and Settings move to
+        // labelled buttons in the Downloads section (shell_section_actions).
+        supportFragmentManager.registerFragmentLifecycleCallbacks(
+            object : FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewCreated(
+                    fm: FragmentManager,
+                    fragment: Fragment,
+                    view: View,
+                    savedInstanceState: Bundle?
+                ) {
+                    if (fragment is NavBarFragment) {
+                        view.findViewById<View>(R.id.bottom_navigation)?.visibility = View.GONE
+                    }
+                }
+            }, true
+        )
+
+        // Runs only when NavBarFragment's own callback is not active; the common
+        // path goes through onBackPressedIntercept() below.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (onBackPressedIntercept()) return
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        })
+    }
+
+    override fun onBackPressedIntercept(): Boolean {
+        if (PlayerController.hasMedia && PlayerController.isExpanded) {
+            PlayerController.minimise()
+            return true
+        }
+        return currentTab() == ShellTab.SITE && BrowserStore.goBack()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // MainActivity routed the URI to the add-torrent flow; show the
+        // Downloads section so the dialog is visible.
+        if (isTorrentFlowIntent(intent)) {
+            selectShellTab(ShellTab.DOWNLOADS)
+        }
+    }
+
+    /**
+     * True for intents that open LibreTorrent's add-torrent flow: VIEW with a
+     * data URI (magnet:, file://, content://, http(s) .torrent) or SEND with
+     * text/stream extra — the same intents NavBarFragment.handleImplicitIntent
+     * handles, e.g. `adb shell am start -a android.intent.action.VIEW
+     * -d <magnet:...> -n <pkg>/.ui.shell.MainShellActivity`.
+     */
+    private fun isTorrentFlowIntent(intent: Intent?): Boolean {
+        intent ?: return false
+        return when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data != null
+            Intent.ACTION_SEND ->
+                intent.hasExtra(Intent.EXTRA_TEXT) || intent.hasExtra(Intent.EXTRA_STREAM)
+            else -> false
+        }
+    }
+
+    override fun onInnerNavDestinationChanged(destinationId: Int) {
+        innerDestIsHome.value = destinationId == R.id.homeFragment
+        updateSectionVisibility()
+    }
+
+    /** Plays a torrent stream URL (local stream server) in the in-app player. */
+    fun playStreamUrl(url: String, mediaTitle: String) {
+        PlayerController.play(this, Uri.parse(url), mediaTitle)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            PlayerController.release()
+        }
+        if (BrowserStore.actionHandler === this) {
+            BrowserStore.actionHandler = null
+        }
+        super.onDestroy()
+    }
+
+    private fun currentTab(): ShellTab = tabState?.value ?: ShellTab.SITE
+
+    private fun selectShellTab(tab: ShellTab) {
+        tabState?.value = tab
+        updateSectionVisibility()
+    }
+
+    private fun updateSectionVisibility() {
+        if (!::navHostContainer.isInitialized) return
+        val downloads = currentTab() == ShellTab.DOWNLOADS
+        navHostContainer.visibility = if (downloads) View.VISIBLE else View.GONE
+        // Feeds/Settings shortcuts only on the torrent list; deeper screens
+        // (details, settings, feeds) have their own toolbars at the top.
+        sectionActions.visibility =
+            if (downloads && innerDestIsHome.value) View.VISIBLE else View.GONE
+    }
+
+    override fun onMagnetLink(uri: Uri) {
+        handUriToTorrentFlow(uri, null)
+    }
+
+    override fun onTorrentFile(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.provider", file)
+        handUriToTorrentFlow(uri, "application/x-bittorrent")
+    }
+
+    override fun onUnsupportedDownload(name: String) {
+        Toast.makeText(
+            this,
+            getString(R.string.shell_download_unsupported, name),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun onLibraryPlay(file: LibraryFile) {
+        PlayerController.play(this, file.uri, file.fileName)
+    }
+
+    /**
+     * Hands a magnet link or torrent file to LibreTorrent's add-torrent flow,
+     * exactly like an external VIEW intent would (see NavBarFragment.handleImplicitIntent).
+     */
+    private fun handUriToTorrentFlow(uri: Uri, mimeType: String?) {
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+        if (mimeType != null) intent.setDataAndType(uri, mimeType)
+        setIntent(intent)
+        val navBarFragment = findCurrentNavBarFragment()
+        if (navBarFragment == null) {
+            Log.e(TAG, "No NavBarFragment to handle $uri")
+            Toast.makeText(this, R.string.shell_add_torrent_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            navBarFragment.handleImplicitIntent()
+            // Show the Downloads section so the user sees the add-torrent flow.
+            selectShellTab(ShellTab.DOWNLOADS)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to open add-torrent flow for $uri", e)
+            Toast.makeText(this, R.string.shell_add_torrent_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun findCurrentNavBarFragment(): NavBarFragment? {
+        val navHost = supportFragmentManager
+            .findFragmentById(R.id.nav_host_fragment) as? NavHostFragment ?: return null
+        return navHost.childFragmentManager.fragments
+            .filterIsInstance<NavBarFragment>()
+            .firstOrNull()
+    }
+
+    companion object {
+        private const val TAG = "MainShellActivity"
+    }
+}
+
+/**
+ * Adaptive shell: Material 3 [NavigationSuiteScaffold] picks a bottom
+ * navigation bar on compact width and a navigation rail on medium/expanded
+ * width (default [androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults]
+ * behaviour). The mini-player strip sits at the bottom of the content area:
+ * directly above the bottom bar on compact, next to the rail on larger widths.
+ */
+@Composable
+private fun ShellScaffold(
+    selected: ShellTab,
+    onSelect: (ShellTab) -> Unit,
+    contentHost: View,
+    onPlay: (LibraryFile) -> Unit
+) {
+    NavigationSuiteScaffold(
+        navigationSuiteItems = {
+            item(
+                selected = selected == ShellTab.SITE,
+                onClick = { onSelect(ShellTab.SITE) },
+                icon = { Icon(Icons.Filled.Public, contentDescription = null) },
+                label = { Text(stringResource(R.string.shell_tab_site)) },
+                modifier = Modifier.testTag("shell_nav_site")
+            )
+            item(
+                selected = selected == ShellTab.DOWNLOADS,
+                onClick = { onSelect(ShellTab.DOWNLOADS) },
+                icon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                label = { Text(stringResource(R.string.shell_tab_downloads)) },
+                modifier = Modifier.testTag("shell_nav_downloads")
+            )
+            item(
+                selected = selected == ShellTab.LIBRARY,
+                onClick = { onSelect(ShellTab.LIBRARY) },
+                icon = { Icon(Icons.Filled.VideoLibrary, contentDescription = null) },
+                label = { Text(stringResource(R.string.shell_tab_library)) },
+                modifier = Modifier.testTag("shell_nav_library")
+            )
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                // LibreTorrent's View-based content (Downloads nav host and the
+                // section-actions overlay), re-parented from the inflated layout.
+                AndroidView(
+                    factory = {
+                        (contentHost.parent as? ViewGroup)?.removeView(contentHost)
+                        contentHost
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+                when (selected) {
+                    ShellTab.SITE -> BrowserScreen()
+                    ShellTab.LIBRARY -> LibraryScreen(onPlay = onPlay)
+                    // The Downloads section is the View-based nav host below.
+                    ShellTab.DOWNLOADS -> Unit
+                }
+            }
+            MiniPlayerBar()
+        }
+    }
+}
+
+@Composable
+private fun DownloadsSectionActions(onFeeds: () -> Unit, onSettings: () -> Unit) {
+    Row(
+        modifier = Modifier.statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilledTonalButton(onClick = onFeeds) {
+            Icon(
+                Icons.Filled.RssFeed,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 4.dp)
+            )
+            Text(stringResource(R.string.feed))
+        }
+        FilledTonalButton(
+            onClick = onSettings,
+            modifier = Modifier.padding(start = 8.dp)
+        ) {
+            Icon(
+                Icons.Filled.Settings,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 4.dp)
+            )
+            Text(stringResource(R.string.settings))
+        }
+    }
+}
+
+/**
+ * One-time first-launch dialog ("Choose a home page", URL field + Skip).
+ * Shown until the user saves or skips it; the choice is stored in
+ * [ShellPreferences]. Saving a non-empty URL also navigates the current tab
+ * there (it was showing the built-in start page).
+ */
+@Composable
+private fun FirstRunHomePageDialog() {
+    val context = LocalContext.current
+    var visible by rememberSaveable {
+        mutableStateOf(!ShellPreferences.homePagePromptShown(context))
+    }
+    if (!visible) return
+    HomePageDialog(
+        firstRun = true,
+        initialUrl = ShellPreferences.homePage(context),
+        currentPageUrl = null,
+        onSave = { input ->
+            ShellPreferences.setHomePage(context, input)
+            ShellPreferences.setHomePagePromptShown(context)
+            visible = false
+            if (input.isNotBlank()) {
+                BrowserStore.currentTab?.session?.loadUri(BrowserStore.homeUrl(context))
+            }
+        },
+        onDismiss = {
+            ShellPreferences.setHomePagePromptShown(context)
+            visible = false
+        }
+    )
+}

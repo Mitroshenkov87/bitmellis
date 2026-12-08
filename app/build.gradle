@@ -1,0 +1,351 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose.compiler)
+    alias(libs.plugins.navigation.safeargs)
+}
+
+// SiteTorrent: release signing is optional and never blocks the build.
+// Priority:
+//   1. Environment variables SITETORRENT_KEYSTORE_FILE, SITETORRENT_KEYSTORE_PASSWORD,
+//      SITETORRENT_KEY_ALIAS, SITETORRENT_KEY_PASSWORD (used by CI).
+//   2. key.properties in the project root (see key.properties.example).
+//   3. No key configured: the release build type falls back to the default
+//      debug signing config, so every build produces an installable APK.
+def keystorePropertiesFile = rootProject.file('key.properties')
+def keystoreProperties = new Properties()
+def hasKeystoreProperties = keystorePropertiesFile.exists()
+if (hasKeystoreProperties) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+def envKeystoreFile = System.getenv('SITETORRENT_KEYSTORE_FILE')
+def hasEnvKeystore = envKeystoreFile != null && !envKeystoreFile.trim().isEmpty()
+
+// SiteTorrent: single-ABI APK via ndk.abiFilters; override with -PstAbi=x86_64
+// to build for an emulator.
+def stAbi = project.hasProperty('stAbi') ? project.property('stAbi').toString() : 'arm64-v8a'
+
+// SiteTorrent: uBlock Origin is downloaded and unpacked into generated assets
+// (see the unpackUblockOrigin* tasks at the bottom of this file).
+def ublockVersion = providers.gradleProperty('ublock.version').get()
+def ublockSha256 = providers.gradleProperty('ublock.sha256').get()
+
+/**
+ * Downloads the uBlock Origin WebExtension XPI (pinned by SHA-256, the build
+ * fails on mismatch), caches the download under the Gradle build dir and
+ * unpacks it into a generated assets directory at extensions/ublock0/.
+ * The output is wired into each variant's assets via the AGP Variant API
+ * (see androidComponents below), so the packaged APK contains
+ * assets/extensions/ublock0/ for GeckoView's ensureBuiltIn().
+ */
+abstract class UnpackUblockOrigin extends DefaultTask {
+    @Input
+    abstract Property<String> getExtensionUrl()
+
+    @Input
+    abstract Property<String> getExtensionSha256()
+
+    /** Cached XPI download; reused while present and matching the pinned hash. */
+    @Internal
+    abstract RegularFileProperty getDownloadCache()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void unpack() {
+        def expected = extensionSha256.get().toLowerCase(Locale.ROOT)
+        def xpi = downloadCache.get().asFile
+        if (!xpi.isFile() || sha256(xpi) != expected) {
+            xpi.parentFile.mkdirs()
+            // Unique temp name: parallel variant tasks never share a partial file.
+            def tmp = new File(xpi.parentFile, "${xpi.name}.${name}.part")
+            logger.lifecycle("Downloading uBlock Origin ${extensionUrl.get()}")
+            tmp.withOutputStream { out ->
+                extensionUrl.get().toURL().withInputStream { input -> out << input }
+            }
+            def actual = sha256(tmp)
+            if (actual != expected) {
+                tmp.delete()
+                throw new GradleException(
+                        "uBlock Origin XPI SHA-256 mismatch: expected ${expected}, got ${actual}")
+            }
+            if (xpi.exists() && !xpi.delete()) {
+                throw new GradleException("Could not replace ${xpi}")
+            }
+            if (!tmp.renameTo(xpi)) {
+                throw new GradleException("Could not move ${tmp} to ${xpi}")
+            }
+        }
+
+        def destDir = new File(outputDir.get().asFile, 'extensions/ublock0')
+        destDir.mkdirs()
+        project.copy {
+            from project.zipTree(xpi)
+            into destDir
+        }
+    }
+
+    private static String sha256(File file) {
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        file.withInputStream { input ->
+            byte[] buffer = new byte[64 * 1024]
+            int read
+            while ((read = input.read(buffer)) != -1) {
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().encodeHex().toString()
+    }
+}
+
+android {
+    namespace = 'org.proninyaroslav.libretorrent'
+    defaultConfig {
+        applicationId 'com.mitroshenkov.sitetorrent'
+        minSdkVersion 35
+        targetSdkVersion 36
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
+        // Version code format: 0000xx0
+        // xx - version code
+        // trailing zero - auto increment for split ABI
+        versionCode 9000350
+        // Version format: major.minor.[revision][-some_info]
+        versionName '4.1.1'
+        vectorDrawables.useSupportLibrary = true
+
+        ndk {
+            abiFilters stAbi
+        }
+
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments = ['room.schemaLocation': "$projectDir/schemas".toString()]
+            }
+        }
+
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    signingConfigs {
+        if (hasEnvKeystore) {
+            release {
+                storeFile file(envKeystoreFile)
+                storePassword System.getenv('SITETORRENT_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SITETORRENT_KEY_ALIAS')
+                keyPassword System.getenv('SITETORRENT_KEY_PASSWORD')
+            }
+        } else if (hasKeystoreProperties) {
+            release {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
+    flavorDimensions = ["deploy"]
+
+    productFlavors {
+        base {
+            dimension "deploy"
+        }
+        play {
+            dimension "deploy"
+        }
+    }
+
+    buildTypes {
+        /* Enable or disable logging in build types */
+        def SESSION_LOGGING = 'SESSION_LOGGING'
+
+        release {
+            minifyEnabled true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+
+            buildConfigField('boolean', SESSION_LOGGING, 'false')
+            // With a real key (env or key.properties) sign with it; otherwise
+            // fall back to the default debug signing config so the release APK
+            // is always installable (e.g. CI produces signed APKs without secrets).
+            signingConfig = (hasEnvKeystore || hasKeystoreProperties)
+                    ? signingConfigs.release
+                    : signingConfigs.debug
+        }
+
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-DEBUG'
+            debuggable true
+
+            buildConfigField('boolean', SESSION_LOGGING, 'true')
+            enableUnitTestCoverage = true
+            enableAndroidTestCoverage = true
+        }
+    }
+
+    // https://issuetracker.google.com/issues/402800800
+    def isBuildingBundle = gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundle") }
+    splits {
+        abi {
+            enable = false // SiteTorrent: single APK via ndk.abiFilters (see stAbi above)
+            reset()
+            include stAbi
+            universalApk = false
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Compress native libs in the APK (smaller download; extracted on install).
+            useLegacyPackaging = true
+        }
+    }
+
+    compileOptions {
+        encoding = 'UTF-8'
+        coreLibraryDesugaringEnabled = true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError = false
+    }
+
+    buildFeatures {
+        viewBinding = true
+        dataBinding = true
+        buildConfig = true
+        resValues = true
+        compose = true
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
+
+
+    sourceSets {
+        androidTest.assets.srcDirs += files("$projectDir/schemas".toString())
+    }
+}
+
+project.ext.versionCodes = ['arm64-v8a': 2, 'x86_64': 4]
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        // Download + unpack uBlock Origin into this variant's generated assets
+        // (assets/extensions/ublock0/ in the APK).
+        def variantCap = variant.name[0].toUpperCase() + variant.name.substring(1)
+        def unpackUblock = tasks.register("unpackUblockOrigin${variantCap}", UnpackUblockOrigin) {
+            extensionUrl = "https://github.com/gorhill/uBlock/releases/download/" +
+                    "${ublockVersion}/uBlock0_${ublockVersion}.firefox.signed.xpi"
+            extensionSha256 = ublockSha256
+            downloadCache = layout.buildDirectory.file(
+                    "ublockOrigin/uBlock0_${ublockVersion}.firefox.signed.xpi")
+            outputDir = layout.buildDirectory.dir("generated/assets/ublockOrigin/${variant.name}")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(unpackUblock) { it.outputDir }
+
+        variant.outputs.each { output ->
+            def filter = output.filters.find { it.filterType.name() == 'ABI' }
+            def abiCode = filter ? (project.ext.versionCodes[filter.identifier] ?: 0) : 0
+            output.versionCode.set(abiCode + (output.versionCode.get() ?: 0))
+        }
+    }
+}
+
+tasks.withType(Test).configureEach {
+    testLogging {
+        exceptionFormat 'full'
+        events 'started', 'skipped', 'passed', 'failed'
+        showStandardStreams true
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring libs.desugar.jdk.libs
+
+    /* Jetpack Compose (SiteTorrent shell UI) */
+    implementation platform(libs.compose.bom)
+    implementation libs.compose.ui
+    implementation libs.compose.material3
+    implementation libs.compose.material3.adaptive.navigation.suite
+    implementation libs.compose.material.icons.extended
+    implementation libs.compose.ui.tooling.preview
+    implementation libs.activity.compose
+    debugImplementation libs.compose.ui.tooling
+
+    /* GeckoView browser engine (single artifact covering all ABIs; the per-ABI
+       artifacts cannot be combined in one module without duplicate classes) */
+    implementation libs.geckoview
+
+    /* libVLC in-app player (SPEC stage 3) */
+    implementation libs.libvlc.all
+
+    /* Testing */
+    testImplementation libs.junit
+    androidTestImplementation libs.ext.junit
+    androidTestImplementation libs.rules
+    androidTestImplementation libs.room.testing
+    testAnnotationProcessor libs.auto.service
+
+    /* AndroidX libraries */
+    implementation libs.appcompat
+    implementation libs.fragment
+    implementation libs.activity
+    implementation libs.lifecycle.livedata.core
+    implementation libs.lifecycle.viewmodel
+    implementation libs.paging.runtime
+    implementation libs.paging.rxjava3
+    implementation libs.recyclerview
+    implementation libs.recyclerview.selection
+    implementation libs.room.rxjava3
+    implementation libs.room.runtime
+    annotationProcessor libs.room.compiler /* For schemas import */
+    implementation libs.swiperefreshlayout
+    implementation libs.work.runtime
+    implementation libs.material
+    implementation libs.viewpager2
+    implementation libs.lifecycle.viewmodel
+    implementation libs.lifecycle.viewmodel.ktx
+    implementation libs.preference
+    // Fix for WorkManager https://github.com/google/ExoPlayer/issues/7993
+    implementation libs.guava
+    implementation libs.navigation.fragment
+    implementation libs.navigation.ui
+    implementation libs.constraintlayout
+    implementation libs.documentfile
+
+    /* ReactiveX */
+    implementation libs.rxjava
+    implementation libs.rxandroid
+
+    /* ACRA */
+    implementation libs.acra.dialog
+    implementation libs.acra.mail
+
+    /* libtorrent wrapper */
+    implementation libs.libtorrent4j
+    implementation libs.libtorrent4j.android.arm
+    implementation libs.libtorrent4j.android.arm64
+    implementation libs.libtorrent4j.android.x86
+    implementation libs.libtorrent4j.android.x86.x4
+
+    /* Other */
+    implementation libs.expandablelayout
+    implementation libs.colorpickerview
+    implementation libs.jurl
+    implementation libs.commons.io
+    implementation libs.commons.text
+    implementation libs.gson
+    implementation libs.jna
+    implementation libs.moshi
+    implementation libs.moshi.adapters
+}

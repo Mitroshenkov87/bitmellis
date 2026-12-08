@@ -1,0 +1,11 @@
+plugins {
+    alias(libs.plugins.android.application) apply false
+    // Declared at the root so AGP 9's built-in Kotlin aligns the Kotlin
+    // compiler (KGP) to this version instead of its 2.2.x default.
+    alias(libs.plugins.kotlin.compose.compiler) apply false
+    alias(libs.plugins.navigation.safeargs) apply false
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

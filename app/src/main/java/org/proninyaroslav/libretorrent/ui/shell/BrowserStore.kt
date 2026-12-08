@@ -1,0 +1,316 @@
+/*
+ * This file is part of SiteTorrent, a fork of LibreTorrent.
+ *
+ * SiteTorrent is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+package org.proninyaroslav.libretorrent.ui.shell
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.WebExtension
+import org.mozilla.geckoview.WebResponse
+import org.proninyaroslav.libretorrent.R
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.Executors
+
+/** Callbacks from the embedded browser into the shell activity. */
+interface BrowserActionHandler {
+    /** A magnet: link was activated; hand it to LibreTorrent's add-torrent flow. */
+    fun onMagnetLink(uri: Uri)
+
+    /** A .torrent download was saved to [file]; hand it to the add-torrent flow. */
+    fun onTorrentFile(file: File)
+
+    /** Any other download; not supported yet. */
+    fun onUnsupportedDownload(name: String)
+}
+
+/** One browser tab: a GeckoSession plus observable UI state. */
+class BrowserTab(val session: GeckoSession) {
+    var title by mutableStateOf("")
+    var url by mutableStateOf("")
+    var progress by mutableIntStateOf(0)
+    var loading by mutableStateOf(false)
+    var canGoBack by mutableStateOf(false)
+    var canGoForward by mutableStateOf(false)
+}
+
+/**
+ * App-wide singleton holding the single GeckoRuntime and all open browser tabs.
+ * Living outside the activity lets tabs survive bottom-nav switches and
+ * activity recreation; nothing survives process death, by design.
+ *
+ * Sessions are regular (non-private), so cookies and logins persist in the
+ * default Gecko profile across restarts.
+ */
+object BrowserStore {
+    private const val TAG = "BrowserStore"
+
+    /**
+     * Built-in neutral start page (APK asset), used as the home page when the
+     * user has not configured one (see [ShellPreferences.homePage]).
+     */
+    const val START_PAGE_URL = "resource://android/assets/startpage/index.html"
+
+    /** DuckDuckGo HTML endpoint for address-bar input that is not a URL. */
+    private const val SEARCH_URL_PREFIX = "https://html.duckduckgo.com/html/?q="
+
+    /** Bundled uBlock Origin (GPL-3.0), installed as a built-in WebExtension. */
+    private const val UBLOCK_EXTENSION_URI = "resource://android/assets/extensions/ublock0/"
+    private const val UBLOCK_EXTENSION_ID = "uBlock0@raymondhill.net"
+
+    val tabs = mutableStateListOf<BrowserTab>()
+    var currentIndex by mutableIntStateOf(0)
+    var actionHandler: BrowserActionHandler? = null
+
+    private var runtime: GeckoRuntime? = null
+    private var uBlockExtension: WebExtension? = null
+    private var appContext: Context? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+
+    /** The configured home page, or the built-in start page when unset. */
+    fun homeUrl(context: Context): String {
+        val configured = ShellPreferences.homePage(context)
+        return configured.ifBlank { START_PAGE_URL }
+    }
+
+    fun isStartPage(url: String): Boolean = url == START_PAGE_URL
+
+    /**
+     * Turns address-bar input into a loadable URL: text with a scheme is used
+     * as-is; text whose host part contains a dot gets an https:// prefix;
+     * anything else is searched via DuckDuckGo (HTML endpoint). Returns null
+     * for blank input.
+     */
+    fun normalizeAddress(input: String): String? {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return null
+        if (trimmed.contains("://") || trimmed.startsWith("about:") ||
+            trimmed.startsWith("moz-extension:") || trimmed.startsWith("magnet:")
+        ) {
+            return trimmed
+        }
+        val hostPart = trimmed.substringBefore('/')
+        return if (hostPart.contains('.')) {
+            "https://$trimmed"
+        } else {
+            SEARCH_URL_PREFIX + Uri.encode(trimmed)
+        }
+    }
+
+    private fun runtime(context: Context): GeckoRuntime {
+        return runtime ?: synchronized(this) {
+            runtime ?: GeckoRuntime.create(context.applicationContext).also {
+                runtime = it
+                installUBlockOrigin(it)
+            }
+        }
+    }
+
+    private fun installUBlockOrigin(runtime: GeckoRuntime) {
+        try {
+            runtime.webExtensionController
+                .ensureBuiltIn(UBLOCK_EXTENSION_URI, UBLOCK_EXTENSION_ID)
+                .accept({ extension ->
+                    uBlockExtension = extension
+                    Log.i(
+                        TAG,
+                        "uBlock Origin installed, version " +
+                                "${extension?.metaData?.version}, " +
+                                "options: ${extension?.metaData?.optionsPageUrl}"
+                    )
+                }, { throwable ->
+                    Log.e(TAG, "uBlock Origin install failed", throwable)
+                })
+        } catch (e: Exception) {
+            Log.e(TAG, "uBlock Origin install failed", e)
+        }
+    }
+
+    /**
+     * Opens uBlock Origin's dashboard (its options page) in a new tab.
+     * Shows a toast if the extension has not finished installing yet.
+     */
+    fun openUBlockDashboard(context: Context) {
+        appContext = context.applicationContext
+        val url = uBlockExtension?.metaData?.optionsPageUrl
+        if (url == null) {
+            mainHandler.post {
+                Toast.makeText(context, R.string.shell_ublock_not_ready, Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        val tab = newTab(context, loadHome = false)
+        tab.session.loadUri(url)
+    }
+
+    fun ensureTab(context: Context) {
+        appContext = context.applicationContext
+        if (tabs.isEmpty()) newTab(context)
+    }
+
+    val currentTab: BrowserTab?
+        get() = tabs.getOrNull(currentIndex)
+
+    fun newTab(context: Context, loadHome: Boolean = true): BrowserTab {
+        appContext = context.applicationContext
+        val session = GeckoSession()
+        val tab = BrowserTab(session)
+
+        session.setNavigationDelegate(object : GeckoSession.NavigationDelegate {
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny> {
+                val uri = request.uri
+                return when {
+                    uri.startsWith("magnet:") -> {
+                        actionHandler?.onMagnetLink(Uri.parse(uri))
+                        GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
+                    uri.startsWith("http://") ||
+                            uri.startsWith("https://") ||
+                            // Built-in start page and other bundled assets.
+                            uri.startsWith("resource://android/") ||
+                            // Built-in extensions (uBlock Origin dashboard).
+                            uri.startsWith("moz-extension:") ||
+                            uri.startsWith("about:") ->
+                        GeckoResult.fromValue(AllowOrDeny.ALLOW)
+                    // Never hand anything to the system browser or other apps.
+                    else -> GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+            }
+
+            override fun onNewSession(
+                session: GeckoSession,
+                uri: String
+            ): GeckoResult<GeckoSession>? {
+                val context = appContext ?: return null
+                // Gecko loads the pending URI into the returned session itself.
+                return GeckoResult.fromValue(newTab(context, loadHome = false).session)
+            }
+
+            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+                tab.canGoBack = canGoBack
+            }
+
+            override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+                tab.canGoForward = canGoForward
+            }
+        })
+
+        session.setContentDelegate(object : GeckoSession.ContentDelegate {
+            override fun onTitleChange(session: GeckoSession, title: String?) {
+                tab.title = title.orEmpty()
+            }
+
+            override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+                handleExternalResponse(response)
+            }
+        })
+
+        session.setProgressDelegate(object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(session: GeckoSession, url: String) {
+                tab.url = url
+                tab.loading = true
+                tab.progress = 0
+            }
+
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                tab.loading = false
+                tab.progress = 100
+            }
+
+            override fun onProgressChange(session: GeckoSession, progress: Int) {
+                tab.progress = progress
+            }
+        })
+
+        session.open(runtime(context))
+        if (loadHome) {
+            session.loadUri(homeUrl(context))
+        }
+        tabs.add(tab)
+        currentIndex = tabs.lastIndex
+        return tab
+    }
+
+    fun selectTab(index: Int) {
+        if (index in tabs.indices) currentIndex = index
+    }
+
+    fun closeTab(index: Int) {
+        if (index !in tabs.indices) return
+        tabs.removeAt(index).session.close()
+        when {
+            tabs.isEmpty() -> appContext?.let { newTab(it) }
+            currentIndex > tabs.lastIndex -> currentIndex = tabs.lastIndex
+        }
+    }
+
+    /** Navigates back in the current tab; returns true if the press was consumed. */
+    fun goBack(): Boolean {
+        val tab = currentTab ?: return false
+        if (!tab.canGoBack) return false
+        tab.session.goBack()
+        return true
+    }
+
+    private fun handleExternalResponse(response: WebResponse) {
+        val contentType = header(response, "Content-Type")
+            ?.substringBefore(';')?.trim()?.lowercase()
+        val fileName = fileNameFromDisposition(header(response, "Content-Disposition"))
+            ?: Uri.parse(response.uri).lastPathSegment
+        val isTorrent = contentType == "application/x-bittorrent" ||
+                response.uri.substringBefore('?').endsWith(".torrent", ignoreCase = true) ||
+                fileName?.endsWith(".torrent", ignoreCase = true) == true
+        val body = response.body
+        if (!isTorrent || body == null) {
+            mainHandler.post { actionHandler?.onUnsupportedDownload(fileName ?: response.uri) }
+            return
+        }
+        val context = appContext ?: return
+        val name = (fileName?.takeIf { it.endsWith(".torrent", ignoreCase = true) }
+            ?: "download.torrent").replace(Regex("""[/\\]"""), "_")
+        ioExecutor.execute {
+            try {
+                val dir = File(context.cacheDir, "torrents").apply { mkdirs() }
+                val outFile = File(dir, "${System.currentTimeMillis()}-$name")
+                body.use { input -> FileOutputStream(outFile).use { input.copyTo(it) } }
+                mainHandler.post { actionHandler?.onTorrentFile(outFile) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to save torrent file", e)
+                mainHandler.post { actionHandler?.onUnsupportedDownload(name) }
+            }
+        }
+    }
+
+    private fun header(response: WebResponse, name: String): String? =
+        response.headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
+    private fun fileNameFromDisposition(disposition: String?): String? {
+        if (disposition == null) return null
+        val encoded = Regex("""filename\*=(?:UTF-8|utf-8)''([^;]+)""").find(disposition)
+        if (encoded != null) return Uri.decode(encoded.groupValues[1].trim().trim('"'))
+        return Regex("""filename="?([^";]+)"?""").find(disposition)?.groupValues?.get(1)?.trim()
+    }
+}

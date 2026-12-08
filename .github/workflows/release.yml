@@ -1,0 +1,96 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build APK (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: true
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build
+        id: build
+        uses: ./.github/actions/build-apk
+        with:
+          abi: ${{ matrix.abi }}
+          keystore-base64: ${{ secrets.SITETORRENT_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.SITETORRENT_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.SITETORRENT_KEY_ALIAS }}
+          key-password: ${{ secrets.SITETORRENT_KEY_PASSWORD }}
+          cache-read-only: 'true'
+
+      - name: Rename APK
+        id: rename
+        env:
+          APK: ${{ steps.build.outputs.apk-path }}
+          ABI: ${{ matrix.abi }}
+          TAG: ${{ github.ref_name }}
+          SIGNED: ${{ steps.build.outputs.signed-with-release-key }}
+        run: |
+          set -euo pipefail
+          if [ "${SIGNED}" != "true" ]; then
+            echo "::warning::No release keystore configured; this release APK is signed with the debug key."
+          fi
+          mkdir -p dist
+          out="dist/SiteTorrent-${TAG}-${ABI}.apk"
+          cp "${APK}" "${out}"
+          echo "path=${out}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.abi }}
+          path: ${{ steps.rename.outputs.path }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APKs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum ./*.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: SiteTorrent ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/SiteTorrent-${{ github.ref_name }}-arm64-v8a.apk
+            dist/SiteTorrent-${{ github.ref_name }}-x86_64.apk
+            dist/SHA256SUMS.txt

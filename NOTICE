@@ -1,0 +1,153 @@
+SiteTorrent
+Copyright (C) 2026 SiteTorrent contributors
+
+SiteTorrent is a fork of LibreTorrent and is distributed under the
+GNU General Public License, version 3 or (at your option) any later version
+(GPL-3.0-or-later). The full licence text is in LICENSE.md.
+
+This product includes or depends on the third-party software listed below.
+Each component remains under its own licence; the original copyright notices
+are kept in the source files and in the respective upstream projects.
+
+-------------------------------------------------------------------------------
+Core components
+-------------------------------------------------------------------------------
+
+LibreTorrent (upstream project this app is forked from)
+  Copyright (C) 2016-2026 Yaroslav Pronin <proninyaroslav@mail.ru> and contributors
+  Licence: GPL-3.0-or-later
+  https://gitlab.com/proninyaroslav/libretorrent
+  https://github.com/proninyaroslav/libretorrent
+
+libtorrent4j (Java/Android bindings for libtorrent)
+  Copyright (c) Alden Torres
+  Licence: MIT
+  https://github.com/aldenml/libtorrent4j
+
+libtorrent (Rasterbar libtorrent, native BitTorrent library used by libtorrent4j)
+  Copyright (c) Arvid Norberg and contributors
+  Licence: BSD-3-Clause
+  https://github.com/arvidn/libtorrent
+
+GeckoView (Mozilla's Gecko browser engine for Android)
+  Copyright (c) Mozilla Foundation and contributors
+  Licence: MPL-2.0
+  https://mozilla.github.io/geckoview/
+  Source: https://hg.mozilla.org/mozilla-central/
+
+libVLC for Android (org.videolan.android:libvlc-all)
+  Copyright (c) VideoLAN and VLC authors
+  Licence: LGPL-2.1-or-later
+  https://code.videolan.org/videolan/vlc-android
+  https://www.videolan.org/vlc/libvlc.html
+
+uBlock Origin (built-in browser extension; downloaded at build time
+  by a Gradle task, not stored in this repository)
+  Copyright (C) Raymond Hill and contributors
+  Licence: GPL-3.0-or-later
+  https://github.com/gorhill/uBlock
+
+-------------------------------------------------------------------------------
+Android / Jetpack
+-------------------------------------------------------------------------------
+
+AndroidX libraries (AppCompat, Activity, Fragment, Lifecycle, Navigation,
+  Paging, Room, RecyclerView, Preference, WorkManager, ViewPager2,
+  ConstraintLayout, DocumentFile, SwipeRefreshLayout, ...),
+  Jetpack Compose (UI, Material 3, adaptive navigation suite, Material icons)
+  Copyright (c) The Android Open Source Project
+  Licence: Apache-2.0
+  https://developer.android.com/jetpack
+  https://android.googlesource.com/platform/frameworks/support
+
+Material Components for Android
+  Copyright (c) Google LLC
+  Licence: Apache-2.0
+  https://github.com/material-components/material-components-android
+
+Core library desugaring (com.android.tools:desugar_jdk_libs)
+  Copyright (c) Google LLC / OpenJDK contributors
+  Licence: GPL-2.0 with Classpath Exception
+  https://github.com/google/desugar_jdk_libs
+
+-------------------------------------------------------------------------------
+Other libraries
+-------------------------------------------------------------------------------
+
+ACRA (crash reporting dialog/mail; reports are only sent if the user chooses to)
+  Licence: Apache-2.0
+  https://github.com/ACRA/acra
+
+Guava
+  Copyright (c) Google LLC
+  Licence: Apache-2.0
+  https://github.com/google/guava
+
+Gson
+  Copyright (c) Google LLC
+  Licence: Apache-2.0
+  https://github.com/google/gson
+
+Moshi
+  Copyright (c) Square, Inc.
+  Licence: Apache-2.0
+  https://github.com/square/moshi
+
+RxJava 3 / RxAndroid 3
+  Copyright (c) RxJava Contributors
+  Licence: Apache-2.0
+  https://github.com/ReactiveX/RxJava
+  https://github.com/ReactiveX/RxAndroid
+
+Apache Commons IO / Apache Commons Text
+  Copyright (c) The Apache Software Foundation
+  Licence: Apache-2.0
+  https://commons.apache.org/
+
+JNA (Java Native Access)
+  Copyright (c) JNA contributors
+  Licence: LGPL-2.1-or-later OR Apache-2.0 (dual-licensed)
+  https://github.com/java-native-access/jna
+
+ExpandableLayout
+  Copyright (c) Daniel Cachapa
+  Licence: Apache-2.0
+  https://github.com/cachapa/ExpandableLayout
+
+ColorPickerView
+  Copyright (c) skydoves (Jaewoong Eum)
+  Licence: Apache-2.0
+  https://github.com/skydoves/ColorPickerView
+
+jurl
+  Copyright (c) Anthony N. Simon
+  Licence: MIT
+  https://github.com/anthonynsimon/jurl
+
+Google AutoService (annotation processor, build time only)
+  Copyright (c) Google LLC
+  Licence: Apache-2.0
+  https://github.com/google/auto
+
+-------------------------------------------------------------------------------
+Source code bundled in this repository
+-------------------------------------------------------------------------------
+
+NanoHTTPD (app/src/main/java/org/nanohttpd/)
+  Copyright (C) 2012-2015 nanohttpd
+  Licence: BSD-3-Clause
+  https://github.com/NanoHttpd/nanohttpd
+
+feedparser (app/src/main/java/com/ernieyu/feedparser/)
+  Copyright (c) Ernie Yu
+  Licence: see the upstream repository
+  https://github.com/ernieyu/feedparser
+
+-------------------------------------------------------------------------------
+Test media used by CI only (not shipped in the app)
+-------------------------------------------------------------------------------
+
+Big Buck Bunny
+  (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org
+  Licence: CC-BY-3.0
+  Fetched at CI time from https://webtorrent.io/torrents/big-buck-bunny.torrent

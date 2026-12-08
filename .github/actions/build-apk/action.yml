@@ -1,0 +1,123 @@
+name: Build SiteTorrent APK
+description: >-
+  Set up JDK 21, the Android SDK (platform android-37.2) and Gradle, then build
+  assembleBaseRelease for one ABI. Signs with the release key when a base64
+  keystore is given, otherwise the build falls back to the debug key.
+
+inputs:
+  abi:
+    description: ABI passed as -PstAbi (arm64-v8a or x86_64)
+    required: true
+  keystore-base64:
+    description: Base64-encoded release keystore (optional)
+    required: false
+    default: ''
+  keystore-password:
+    description: Keystore password (optional)
+    required: false
+    default: ''
+  key-alias:
+    description: Key alias (optional)
+    required: false
+    default: ''
+  key-password:
+    description: Key password (optional)
+    required: false
+    default: ''
+  cache-read-only:
+    description: Use the Gradle cache read-only
+    required: false
+    default: 'false'
+
+outputs:
+  apk-path:
+    description: Path of the built APK
+    value: ${{ steps.locate.outputs.apk }}
+  signed-with-release-key:
+    description: "'true' when the release keystore was used"
+    value: ${{ steps.keystore.outputs.signed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - name: Set up Android SDK
+      uses: android-actions/setup-android@v4
+
+    - name: Install Android platform 37.2
+      shell: bash
+      run: |
+        set -euo pipefail
+        yes | sdkmanager --licenses > /dev/null || true
+        sdkmanager --install "platforms;android-37.2" "platform-tools"
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: ${{ inputs.cache-read-only }}
+
+    - name: Decode release keystore (optional)
+      id: keystore
+      shell: bash
+      env:
+        KEYSTORE_B64: ${{ inputs.keystore-base64 }}
+        KS_PASSWORD: ${{ inputs.keystore-password }}
+        KS_ALIAS: ${{ inputs.key-alias }}
+        KS_KEY_PASSWORD: ${{ inputs.key-password }}
+      run: |
+        set -euo pipefail
+        if [ -n "${KEYSTORE_B64}" ]; then
+          ks="${RUNNER_TEMP}/sitetorrent-release.jks"
+          printf '%s' "${KEYSTORE_B64}" | base64 --decode > "${ks}"
+          chmod 600 "${ks}"
+          {
+            echo "SITETORRENT_KEYSTORE_FILE=${ks}"
+            echo "SITETORRENT_KEYSTORE_PASSWORD=${KS_PASSWORD}"
+            echo "SITETORRENT_KEY_ALIAS=${KS_ALIAS}"
+            echo "SITETORRENT_KEY_PASSWORD=${KS_KEY_PASSWORD}"
+          } >> "${GITHUB_ENV}"
+          echo "signed=true" >> "${GITHUB_OUTPUT}"
+          echo "Release keystore decoded; APK will be signed with the release key."
+        else
+          echo "signed=false" >> "${GITHUB_OUTPUT}"
+          echo "::notice::SITETORRENT_KEYSTORE_BASE64 is not set; the APK is signed with the debug key."
+        fi
+
+    - name: Build assembleBaseRelease (${{ inputs.abi }})
+      shell: bash
+      env:
+        ST_ABI: ${{ inputs.abi }}
+      run: |
+        set -euo pipefail
+        chmod +x ./gradlew
+        ./gradlew assembleBaseRelease "-PstAbi=${ST_ABI}" \
+          --stacktrace \
+          "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+
+    - name: Locate APK
+      id: locate
+      shell: bash
+      run: |
+        set -euo pipefail
+        dir=app/build/outputs/apk/base/release
+        apk="${dir}/app-base-release.apk"
+        if [ ! -f "${apk}" ]; then
+          apk="$(find "${dir}" -maxdepth 1 -name '*.apk' | head -n 1)"
+        fi
+        if [ -z "${apk}" ] || [ ! -f "${apk}" ]; then
+          echo "::error::No APK found in ${dir}"
+          ls -la "${dir}" || true
+          exit 1
+        fi
+        echo "apk=${apk}" >> "${GITHUB_OUTPUT}"
+        echo "Built $(du -h "${apk}" | cut -f1) ${apk}"
+
+    - name: Clean up keystore
+      if: always()
+      shell: bash
+      run: rm -f "${RUNNER_TEMP}/sitetorrent-release.jks"

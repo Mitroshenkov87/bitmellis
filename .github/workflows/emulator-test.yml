@@ -1,0 +1,116 @@
+name: Emulator test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      download-wait:
+        description: Seconds to wait for the first downloaded bytes
+        required: false
+        default: '180'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build x86_64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build
+        id: build
+        uses: ./.github/actions/build-apk
+        with:
+          abi: x86_64
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-apk-x86_64
+          path: ${{ steps.build.outputs.apk-path }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  smoke:
+    name: Smoke test (${{ matrix.profile }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: pixel_7         # phone
+          - profile: pixel_tablet    # tablet
+    env:
+      OUT_DIR: emulator-out/${{ matrix.profile }}
+      DOWNLOAD_WAIT: ${{ inputs.download-wait || '180' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download APK
+        uses: actions/download-artifact@v8
+        with:
+          name: emulator-apk-x86_64
+          path: apk
+
+      - name: Locate APK
+        id: apk
+        run: |
+          set -euo pipefail
+          apk="$(find apk -name '*.apk' | head -n 1)"
+          test -n "${apk}"
+          echo "path=${apk}" >> "${GITHUB_OUTPUT}"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/nonexistent}" || true
+          df -h /
+
+      - name: Run smoke test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          ram-size: 4096M
+          disk-size: 8G
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/scripts/emulator-smoke.sh "${{ steps.apk.outputs.path }}" "${{ matrix.profile }}" "${{ env.OUT_DIR }}"
+
+      - name: Upload screenshots, summary and logcat
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-screens-${{ matrix.profile }}
+          path: |
+            ${{ env.OUT_DIR }}/*.png
+            ${{ env.OUT_DIR }}/*.md
+            ${{ env.OUT_DIR }}/*.txt
+            ${{ env.OUT_DIR }}/*.log
+            ${{ env.OUT_DIR }}/ui-last.xml
+          if-no-files-found: warn
+          retention-days: 14

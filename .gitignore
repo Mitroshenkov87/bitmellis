@@ -1,0 +1,68 @@
+# ---- Gradle / Kotlin ----
+.gradle/
+.kotlin/
+build/
+**/build/
+/local.properties
+local.properties
+
+# ---- Android build outputs ----
+*.apk
+*.aab
+*.ap_
+*.apks
+*.idsig
+*.dex
+*.class
+output-metadata.json
+bin/
+gen/
+out/
+lint/
+proguard/
+.externalNativeBuild/
+.cxx/
+captures/
+.navigation/
+
+# ---- Signing (never commit keys) ----
+*.jks
+*.keystore
+*.p12
+*.pk8
+key.properties
+keystore.properties
+
+# ---- Torrents / downloaded media ----
+*.torrent
+!**/test-fixtures/**/*.torrent
+
+# ---- CI / emulator artifacts ----
+emulator-out/
+*.log
+*.hprof
+
+# ---- IDEs ----
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.directory
+
+# ---- OS ----
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---- Local agent / notes ----
+.env
+.env.*

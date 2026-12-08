@@ -1,0 +1,279 @@
+/*
+ * This file is part of SiteTorrent, a fork of LibreTorrent.
+ *
+ * SiteTorrent is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+package org.proninyaroslav.libretorrent.ui.shell
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import org.mozilla.geckoview.GeckoView
+import org.proninyaroslav.libretorrent.R
+
+/** Site section: tab strip, navigation toolbar with address bar, and the GeckoView. */
+@Composable
+fun BrowserScreen() {
+    val context = LocalContext.current
+    var showHomePageDialog by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+        TabStrip()
+        BrowserToolbar(onHomePageSettings = { showHomePageDialog = true })
+        GeckoContainer(modifier = Modifier.fillMaxSize().weight(1f))
+    }
+
+    if (showHomePageDialog) {
+        HomePageDialog(
+            firstRun = false,
+            initialUrl = ShellPreferences.homePage(context),
+            currentPageUrl = BrowserStore.currentTab?.url
+                ?.takeIf { !BrowserStore.isStartPage(it) },
+            onSave = { input ->
+                ShellPreferences.setHomePage(context, input)
+                showHomePageDialog = false
+            },
+            onDismiss = { showHomePageDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun TabStrip() {
+    val context = LocalContext.current
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        itemsIndexed(BrowserStore.tabs, key = { _, tab -> tab.session.hashCode() }) { index, tab ->
+            val selected = index == BrowserStore.currentIndex
+            Surface(
+                onClick = { BrowserStore.selectTab(index) },
+                color = if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                shape = MaterialTheme.shapes.small
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 12.dp, end = 4.dp)
+                ) {
+                    Text(
+                        text = tab.title.ifBlank { tab.url },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.widthIn(max = 140.dp)
+                    )
+                    IconButton(
+                        onClick = { BrowserStore.closeTab(index) },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.shell_browser_close_tab)
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            IconButton(onClick = { BrowserStore.newTab(context) }) {
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.shell_browser_new_tab)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
+    val context = LocalContext.current
+    val tab = BrowserStore.currentTab
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = { tab?.session?.goBack() },
+                enabled = tab?.canGoBack == true
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.shell_browser_back)
+                )
+            }
+            IconButton(
+                onClick = { tab?.session?.goForward() },
+                enabled = tab?.canGoForward == true
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = stringResource(R.string.shell_browser_forward)
+                )
+            }
+            AddressBar(tab, modifier = Modifier.weight(1f))
+            IconButton(onClick = { tab?.session?.reload() }) {
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.shell_browser_reload)
+                )
+            }
+            Box {
+                var menuExpanded by remember { mutableStateOf(false) }
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.shell_browser_menu)
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.shell_browser_home)) },
+                        onClick = {
+                            menuExpanded = false
+                            tab?.session?.loadUri(BrowserStore.homeUrl(context))
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.shell_browser_home_page)) },
+                        onClick = {
+                            menuExpanded = false
+                            onHomePageSettings()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.shell_browser_ublock)) },
+                        onClick = {
+                            menuExpanded = false
+                            BrowserStore.openUBlockDashboard(context)
+                        }
+                    )
+                }
+            }
+        }
+        if (tab?.loading == true) {
+            LinearProgressIndicator(
+                progress = { tab.progress / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/**
+ * Editable address bar: shows the current page URL (empty on the built-in
+ * start page), Enter/Go loads the input — see [BrowserStore.normalizeAddress]
+ * for how non-URL text becomes a DuckDuckGo search.
+ */
+@Composable
+private fun AddressBar(tab: BrowserTab?, modifier: Modifier = Modifier) {
+    val focusManager = LocalFocusManager.current
+    var text by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    // Follow the loaded page, but never clobber the field while the user types.
+    val pageUrl = tab?.url?.takeUnless { BrowserStore.isStartPage(it) }.orEmpty()
+    LaunchedEffect(pageUrl) {
+        if (!focused) text = pageUrl
+    }
+    TextField(
+        value = text,
+        onValueChange = { text = it },
+        modifier = modifier
+            .padding(horizontal = 4.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .testTag("browser_address_bar"),
+        placeholder = {
+            Text(
+                text = stringResource(R.string.shell_browser_address_hint),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Uri,
+            imeAction = ImeAction.Go
+        ),
+        keyboardActions = KeyboardActions(
+            onGo = {
+                BrowserStore.normalizeAddress(text)?.let { tab?.session?.loadUri(it) }
+                focusManager.clearFocus()
+            }
+        )
+    )
+}
+
+@Composable
+private fun GeckoContainer(modifier: Modifier = Modifier) {
+    val tab = BrowserStore.currentTab
+    AndroidView(
+        modifier = modifier,
+        factory = { context -> GeckoView(context) },
+        update = { view ->
+            val session = tab?.session
+            if (view.session !== session) {
+                view.releaseSession()
+                if (session != null) {
+                    view.setSession(session)
+                }
+            }
+        },
+        onRelease = { view -> view.releaseSession() }
+    )
+}
