@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -117,6 +118,10 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
         // A torrent-flow intent (magnet/.torrent VIEW or SEND, e.g. from adb or
         // another app) opens the add-torrent flow on the Downloads section.
+        // Decide here, before the nav host is ready: NavBarFragment routes the
+        // intent (handleImplicitIntent) once its view is created and then
+        // clears it with setIntent(new Intent()), so getIntent() is blank from
+        // the first frame on.
         val startInDownloads = isTorrentFlowIntent(intent)
 
         shellRoot.setContent {
@@ -125,6 +130,11 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
                     mutableStateOf(if (startInDownloads) ShellTab.DOWNLOADS else ShellTab.SITE)
                 }
                 tabState = tab
+                // Composition runs after updateSectionVisibility() below, when
+                // tabState was still null (treated as Site); apply the real
+                // section now so a torrent-intent cold start doesn't land on
+                // an empty Downloads section.
+                SideEffect { updateSectionVisibility() }
                 ShellScaffold(
                     selected = tab.value,
                     onSelect = ::selectShellTab,
@@ -189,8 +199,12 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // MainActivity routed the URI to the add-torrent flow; show the
-        // Downloads section so the dialog is visible.
+        // MainActivity's routing did setIntent(intent) and navigated to the
+        // add-torrent destination via NavBarFragment.handleImplicitIntent(),
+        // which then consumed the intent (setIntent(new Intent())) — so
+        // getIntent() is blank here and the decision must come from the
+        // delivered intent itself. Show the Downloads section so the flow is
+        // visible.
         if (isTorrentFlowIntent(intent)) {
             selectShellTab(ShellTab.DOWNLOADS)
         }
