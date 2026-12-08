@@ -5,6 +5,7 @@
 #
 # Drives the app on a running emulator with adb + uiautomator dumps:
 #   a) install + launch          -> 01-launch-<profile>.png
+#      a0) app drawer with the launcher icon -> 00-launcher-icon-<profile>.png
 #      first-run home-page dialog dismissed via "Skip"
 #                                -> 01b-shell, 01c-shell-portrait, 01d-shell-landscape
 #   b) open https://example.org  -> 02-site-<profile>.png
@@ -650,6 +651,37 @@ a logcat -b all -c || a logcat -c || true
 # ---------------------------------------------------------------------------
 # a) install + launch, first-run home-page dialog, shell in both orientations
 # ---------------------------------------------------------------------------
+# a0) launcher icon shot: go to the home screen, open the app drawer (swipe up
+# on Pixel Launcher; KEYCODE_ALL_APPS as a fallback), wait for the "BitMellis"
+# label, screenshot -> 00-launcher-icon-<profile>.png. Never fails the run.
+launcher_icon_shot() {
+  local size w h tries
+  ash input keyevent KEYCODE_HOME || true
+  sleep 2
+  size="$(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1)"
+  w="${size%x*}"; h="${size#*x}"
+  if [ -n "${w}" ] && [ -n "${h}" ]; then
+    ash input swipe $((w / 2)) $((h * 4 / 5)) $((w / 2)) $((h / 5)) 300 || true
+  fi
+  sleep 3
+  if ! ui_has "text:${APP_LABEL}"; then
+    ash input keyevent KEYCODE_ALL_APPS || true
+    sleep 3
+  fi
+  for tries in 1 2 3; do
+    ui_has "text:${APP_LABEL}" && break
+    sleep 2
+  done
+  shot 00-launcher-icon
+  if ui_has "text:${APP_LABEL}"; then
+    record "a0) launcher icon" PASS "app drawer shows the ${APP_LABEL} icon (00-launcher-icon)"
+  else
+    record "a0) launcher icon" WARN "app drawer opened but '${APP_LABEL}' label not found in the dump (see 00-launcher-icon)"
+  fi
+  ash input keyevent KEYCODE_HOME || true
+  sleep 1
+}
+
 step_a() {
   local problem launcher pid exc
   if ! a install -r -g "${APK}" >> "${LOG}"; then
@@ -660,6 +692,11 @@ step_a() {
   ash appops set "${PKG}" MANAGE_EXTERNAL_STORAGE allow || true
   ash appops set "${PKG}" SCHEDULE_EXACT_ALARM allow || true
   ash dumpsys deviceidle whitelist "+${PKG}" > /dev/null || true
+
+  # ---------------------------------------------------------------------------
+  # a0) launcher icon: home screen -> app drawer, screenshot 00-launcher-icon
+  # ---------------------------------------------------------------------------
+  launcher_icon_shot
 
   launcher="$(ash cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "${PKG}" | tr -d '\r' | tail -n 1)"
   log "launcher activity: ${launcher}"
