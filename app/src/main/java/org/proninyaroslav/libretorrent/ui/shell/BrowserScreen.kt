@@ -74,6 +74,24 @@ import androidx.compose.ui.semantics.semantics
 import org.proninyaroslav.libretorrent.ui.shell.sites.PresetSuggestions
 import org.proninyaroslav.libretorrent.ui.shell.sites.SiteIconImage
 import org.proninyaroslav.libretorrent.ui.shell.sites.SiteProfiles
+import org.proninyaroslav.libretorrent.ui.shell.tor.GeckoTorProxy
+import org.proninyaroslav.libretorrent.ui.shell.tor.TorManager
+import org.proninyaroslav.libretorrent.ui.shell.tor.TorState
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import com.mitroshenkov.bitmellis.R
 
 /**
@@ -98,7 +116,10 @@ fun BrowserScreen(onOpenSites: () -> Unit = {}) {
     ) {
         TabStrip(onOpenSites = onOpenSites)
         BrowserToolbar(onHomePageSettings = { showHomePageDialog = true })
-        GeckoContainer(modifier = Modifier.fillMaxSize().weight(1f))
+        Box(modifier = Modifier.fillMaxSize().weight(1f)) {
+            GeckoContainer(modifier = Modifier.fillMaxSize())
+            TorWaitOverlay()
+        }
     }
 
     if (showHomePageDialog) {
@@ -250,6 +271,7 @@ private fun BrowserToolbar(onHomePageSettings: () -> Unit) {
                 onTyping = { typed = it },
                 modifier = Modifier.weight(1f)
             )
+            TorIndicator()
             IconButton(onClick = { tab?.session?.reload() }) {
                 Icon(
                     Icons.Filled.Refresh,
@@ -413,4 +435,165 @@ private fun GeckoContainer(modifier: Modifier = Modifier) {
         },
         onRelease = { view -> view.releaseSession() }
     )
+}
+
+// ---- fix17: Tor (site browser only) ----
+
+private val TorHoney = Color(0xFFF2A91E)
+private val TorCyan = Color(0xFF22E5FF)
+private val TorMagenta = Color(0xFFFF2E88)
+
+private fun Context.findShellActivity(): MainShellActivity? {
+    var c: Context? = this
+    while (c != null) {
+        if (c is MainShellActivity) return c
+        c = (c as? ContextWrapper)?.baseContext
+    }
+    return null
+}
+
+@Composable
+private fun torStatusText(state: TorState): String = when (state) {
+    TorState.Off -> stringResource(R.string.tor_status_off)
+    is TorState.Starting -> stringResource(R.string.tor_status_starting, state.progress)
+    is TorState.Connected -> stringResource(R.string.tor_status_connected)
+    is TorState.Error -> stringResource(R.string.tor_status_error, state.reason)
+}
+
+/**
+ * Onion in the toolbar, only while "Open sites through Tor" is on: honey and
+ * pulsing while bootstrapping, solid cyan when connected, magenta on error.
+ * Tap: status, New identity, Tor settings.
+ */
+@Composable
+private fun TorIndicator() {
+    val enabled by TorManager.enabled.collectAsState()
+    if (!enabled) return
+    val context = LocalContext.current
+    val state by TorManager.state.collectAsState()
+    var menu by remember { mutableStateOf(false) }
+    val pulse = rememberInfiniteTransition(label = "torPulse")
+    val pulseAlpha by pulse.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "torPulseAlpha"
+    )
+    val (tint, alpha) = when (state) {
+        is TorState.Connected -> TorCyan to 1f
+        is TorState.Error -> TorMagenta to 1f
+        else -> TorHoney to pulseAlpha
+    }
+    val description = stringResource(R.string.tor_active)
+    Box {
+        IconButton(
+            onClick = { menu = true },
+            modifier = Modifier.size(40.dp).testTag("browser_tor_indicator")
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_bm_onion),
+                contentDescription = description,
+                tint = tint,
+                modifier = Modifier.size(22.dp).alpha(alpha)
+            )
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            Text(
+                text = torStatusText(state),
+                style = MaterialTheme.typography.labelLarge,
+                color = tint,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.tor_new_identity)) },
+                enabled = state is TorState.Connected,
+                onClick = {
+                    menu = false
+                    TorManager.newIdentity(context)
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.tor_settings)) },
+                onClick = {
+                    menu = false
+                    context.findShellActivity()?.openTorSettings()
+                }
+            )
+        }
+    }
+}
+
+/**
+ * While Tor is on but routing is not ready, the page area shows this instead
+ * of letting anything load directly (BrowserStore also refuses the loads).
+ */
+@Composable
+private fun TorWaitOverlay() {
+    val enabled by TorManager.enabled.collectAsState()
+    val state by TorManager.state.collectAsState()
+    // appliedMode is snapshot state; reading canLoad subscribes to it.
+    val ready = !enabled || GeckoTorProxy.canLoad
+    if (ready) return
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("browser_tor_wait"),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(32.dp).widthIn(max = 420.dp)
+        ) {
+            val s = state
+            Icon(
+                painter = painterResource(R.drawable.ic_bm_onion),
+                contentDescription = null,
+                tint = if (s is TorState.Error) TorMagenta else TorHoney,
+                modifier = Modifier.size(56.dp)
+            )
+            Spacer(Modifier.height(16.dp))
+            val title = when (s) {
+                is TorState.Starting -> stringResource(R.string.tor_connecting, s.progress)
+                is TorState.Error -> stringResource(R.string.tor_error_overlay, s.reason)
+                is TorState.Connected -> stringResource(R.string.tor_waiting_browser)
+                TorState.Off -> stringResource(R.string.tor_connecting, 0)
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (s is TorState.Error) TorMagenta else TorHoney,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(12.dp))
+            if (s !is TorState.Error) {
+                val progress = (s as? TorState.Starting)?.progress ?: if (s is TorState.Connected) 100 else 0
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    color = TorHoney,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            Text(
+                text = stringResource(R.string.tor_connecting_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { context.findShellActivity()?.openTorSettings() }) {
+                    Text(stringResource(R.string.tor_settings), color = TorCyan)
+                }
+                if (s is TorState.Error) {
+                    TextButton(onClick = { TorManager.setEnabled(context, false) }) {
+                        Text(stringResource(R.string.tor_turn_off), color = TorHoney)
+                    }
+                }
+            }
+        }
+    }
 }

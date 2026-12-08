@@ -1,0 +1,23 @@
+{
+  "manifest_version": 2,
+  "name": "BitMellis Tor routing",
+  "version": "1.0",
+  "description": "Built-in: routes the site browser through the app's own Tor SOCKS port while Tor is on; blocks requests while Tor is starting. Torrents never use it.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "tor-routing@bitmellis.app"
+    }
+  },
+  "permissions": [
+    "proxy",
+    "privacy",
+    "storage",
+    "nativeMessaging",
+    "geckoViewAddons",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": true
+  }
+}

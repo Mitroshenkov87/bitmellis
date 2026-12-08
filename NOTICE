@@ -47,6 +47,27 @@ uBlock Origin (built-in browser extension; downloaded at build time
   Licence: GPL-3.0-or-later
   https://github.com/gorhill/uBlock
 
+Tor for the site browser only (fix17; torrents never use it)
+
+tor-android (info.guardianproject:tor-android, Tor + jtorctl for Android)
+  Copyright (c) The Guardian Project; Tor: Copyright (c) The Tor Project, Inc.
+  (and Roger Dingledine, Nick Mathewson); jtorctl: Copyright (c) The Tor Project
+  Licence: BSD-3-Clause
+  https://github.com/guardianproject/tor-android
+  https://gitlab.torproject.org/tpo/core/tor
+
+IPtProxy (com.netzarchitekten:IPtProxy, pluggable transports for Tor)
+  Copyright (c) Benjamin Erhart, Die Netzarchitekten e.U. — Licence: MIT
+  https://github.com/tladesignz/IPtProxy
+  Bundles lyrebird (obfs4, meek_lite, webtunnel; Copyright (c) Yawning Angel,
+  The Tor Project) — Licence: GPL-3.0 (obfs4 parts BSD-2-Clause)
+  https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/lyrebird
+  and Snowflake (Copyright (c) The Tor Project) — Licence: BSD-3-Clause
+  https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake
+
+Built-in bridge lines (obfs4, Snowflake): Tor Project "builtin" bridge list
+  (bridges.torproject.org Moat API, as packed by tor-browser-build), 2026-12-08.
+
 -------------------------------------------------------------------------------
 Android / Jetpack
 -------------------------------------------------------------------------------

@@ -1252,9 +1252,18 @@ public class TorrentSessionImpl extends SessionManager
     }
 
     private void applyProxy(SessionSettings settings, SettingsPack sp) {
-        int proxyType = convertProxyType(settings.proxyType, settings.proxyRequiresAuth);
+        // BitMellis TorGuard (fix17): libtorrent NEVER goes through the built-in
+        // Tor (site browser only). Nothing here sets a Tor proxy; the guard
+        // asserts that the user's stock proxy is not the Tor SOCKS listener and
+        // logs "TorGuard: libtorrent direct".
+        boolean proxyAllowed = org.proninyaroslav.libretorrent.core.system.TorGuard.checkLibtorrentProxy(
+                settings.proxyType != SessionSettings.ProxyType.NONE,
+                settings.proxyAddress, settings.proxyPort);
+        int proxyType = proxyAllowed
+                ? convertProxyType(settings.proxyType, settings.proxyRequiresAuth)
+                : convertProxyType(SessionSettings.ProxyType.NONE, false);
         sp.setInteger(settings_pack.int_types.proxy_type.swigValue(), proxyType);
-        if (settings.proxyType != SessionSettings.ProxyType.NONE) {
+        if (proxyAllowed && settings.proxyType != SessionSettings.ProxyType.NONE) {
             sp.setInteger(settings_pack.int_types.proxy_port.swigValue(), settings.proxyPort);
             sp.setString(settings_pack.string_types.proxy_hostname.swigValue(), settings.proxyAddress);
             if (settings.proxyRequiresAuth) {

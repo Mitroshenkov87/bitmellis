@@ -152,6 +152,13 @@
                 android:value="This service implements the BitTorrent protocol, which allows you to download and share files to other people. BitTorrent was created to share files with people over a network and requires listening to the network interface for a time that the user chooses. Since BitTorrent sharing files over the network from a device is a continuous process and cannot be limited to 6 hours a day, special permission is required so that the user can get the best experience with the application."/>
         </service>
 
+        <!-- fix17: tor-android's in-process Tor for the site browser only. Bound by
+             TorManager while "Open sites through Tor" is on; never started as a
+             foreground/background service, never exported. -->
+        <service
+            android:name="org.torproject.jni.TorService"
+            android:exported="false" />
+
         <receiver
             android:name="org.proninyaroslav.libretorrent.receiver.NotificationReceiver"
             android:exported="false">

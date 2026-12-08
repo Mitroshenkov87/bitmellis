@@ -17,6 +17,8 @@ are still downloading, and a Library of your downloaded media.
 
 - **Browser** — tabbed browser built on Mozilla GeckoView, with persistent
   cookies/logins, back/forward/reload, and a built-in **uBlock Origin** content blocker.
+  Optional built-in **Tor** for the site browser only (Settings > Site browser; obfs4 /
+  Snowflake / custom bridges). Torrents never go through Tor.
 - **Torrent hand-off** — `.torrent` downloads and `magnet:` links opened in the
   browser go straight to the app's own "Add torrent" screen; nothing is handed to
   other apps.
@@ -124,6 +126,9 @@ To sign CI builds, add these repository secrets: `BITMELLIS_KEYSTORE_BASE64`
 - [GeckoView](https://mozilla.github.io/geckoview/) by Mozilla — browser engine.
 - [libVLC](https://www.videolan.org/vlc/libvlc.html) by VideoLAN — media playback.
 - [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill — content blocker.
+- [tor-android](https://github.com/guardianproject/tor-android) (Guardian Project, Tor Project;
+  BSD-3-Clause) and [IPtProxy](https://github.com/tladesignz/IPtProxy) (MIT; lyrebird GPL-3.0,
+  Snowflake BSD-3-Clause) — optional Tor for the site browser only. Torrents never use Tor.
 - Test video: *Big Buck Bunny* © Blender Foundation, CC-BY-3.0.
 
 The full list of third-party components and their licences is in [NOTICE](NOTICE).

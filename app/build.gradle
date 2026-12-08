@@ -286,6 +286,13 @@ dependencies {
        artifacts cannot be combined in one module without duplicate classes) */
     implementation libs.geckoview
 
+    /* Tor for the site browser only (fix17): tor-android (BSD-3, tor + jtorctl)
+       and IPtProxy (MIT; lyrebird/obfs4 GPL-3, snowflake BSD-3) for bridges.
+       Native libs are limited to stAbi by ndk.abiFilters like everything else.
+       libtorrent never uses these (see TorGuard in SessionSettings). */
+    implementation libs.tor.android
+    implementation libs.iptproxy
+
     /* libVLC in-app player (SPEC stage 3) */
     implementation libs.libvlc.all
 

@@ -69,6 +69,17 @@
 #   i) BitTorrent v2: a synthetic v2-only (urn:btmh) and a hybrid (btih+btmh)
 #      magnet open the add screen (native libtorrent 2.0 parse), not added
 #                                -> 08-v2-magnet, 08b-hybrid-magnet
+#   t) Tor for the site browser only (fix17), <= 6 min (t1-t3 T_TOTAL 270 s):
+#      t1 Settings > Site browser "Open sites through Tor" OFF -> ON, status
+#      row shows a %  -> 11a-tor-setting-off, 11b-tor-bootstrapping
+#      t2 logcat BitMellisTor "state: CONNECTED" within T_BUDGET (180 s), raw
+#      log tor-log-t2.txt -> 11c-tor-connected; no bootstrap = WARN (CI net)
+#      t3 check.torproject.org shows "Congratulations" (dump or logged title)
+#      -> 11d-tor-check-page; onion content-desc "Tor active" in the toolbar
+#      -> 11e-tor-toolbar-indicator; onion menu > New identity -> newnym: ok
+#      t4 switch OFF -> "state: OFF" + "gecko: proxy=direct", onion gone,
+#      example.org loads directly -> 11f-tor-off-page; "TorGuard: libtorrent
+#      direct" (torrents never use Tor) -> PASS/WARN
 #   logcat + crash scan
 #
 # Before every step the script checks that our package owns the foreground
@@ -268,6 +279,7 @@ conditions joined by "&&". Conditions:
   class:<name>   class equals <name>
   in:<name>      has an ancestor whose resource-id matches like id:
   notin:<name>   has NO ancestor whose resource-id matches like id:
+  checked:<true|false>  the node's checked attribute (switches)
 
 bounds <xml> <query> -> "x1 y1 x2 y2" of the best match (exit 1 if none)
 """
@@ -301,6 +313,8 @@ def cond_ok(node, ancestors, cond):
         return rid == pat
     if kind == "class":
         return cls == pat
+    if kind == "checked":
+        return node.get("checked", "") == pat
     if kind == "in":
         return any(id_match(a.get("resource-id", ""), pat) for a in ancestors)
     if kind == "notin":
@@ -733,10 +747,18 @@ finish() {
   pid="$(app_pid)"
   log "app pid at end: ${pid:-none}; focus: $(focus_info)"
 
+  local warn_rows
+  warn_rows="$(grep -F '| WARN |' "${SUMMARY}" | sed -E 's/^\| (.*) \| WARN \| (.*) \|$/- \1: \2/')"
   {
     echo
     echo "**${PASS_COUNT} passed, ${FAIL_COUNT} failed, ${WARN_COUNT} warnings, ${CRASH_EVENTS} crash(es) during the run** — package \`${PKG}\`, profile \`${PROFILE}\`"
     echo
+    if [ -n "${warn_rows}" ]; then
+      echo "### Warnings (${WARN_COUNT}, not failures)"
+      echo
+      printf '%s\n' "${warn_rows}"
+      echo
+    fi
   } >> "${SUMMARY}"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     cat "${SUMMARY}" >> "${GITHUB_STEP_SUMMARY}"
@@ -3093,5 +3115,275 @@ step_i() {
     bitmellis-hybrid-probe 08b-hybrid-magnet
 }
 step_i
+
+# ---------------------------------------------------------------------------
+# t) Tor for the site browser only (fix17). t1 switch on in Settings > Site
+#    browser, t2 bootstrap (T_BUDGET), t3 check.torproject.org + toolbar onion
+#    + New identity, t4 switch off -> direct page load + libtorrent guard.
+#    A CI network that cannot bootstrap Tor is a WARN, never a FAIL. The whole
+#    group stays within 6 minutes (T_TOTAL for t1-t3, t4 bounded waits).
+# ---------------------------------------------------------------------------
+T_BUDGET="${T_BUDGET:-180}"
+# t1-t3 are capped at T_TOTAL; t4 (switch off + direct load) adds <= ~90 s,
+# so the whole group stays within 6 minutes per device.
+T_TOTAL="${T_TOTAL:-270}"
+T_START=0
+T_LOG_ALL=""
+TOR_CHECK_URL="https://check.torproject.org"
+TOR_SWITCH_Q='text:Open sites through Tor'
+TOR_ONION_Q='text:Tor active'
+
+t_left() { echo $((T_TOTAL - (SECONDS - T_START))); }
+
+# Same reader shape as the SiteProfiles one: one tag filter, threadtime.
+tor_log_lines() {
+  a logcat -d -v threadtime BitMellisTor:V '*:S' | tr -d '\r' \
+    | awk 'index($0, "BitMellisTor") { print }'
+}
+
+# tor_begin_log: keep what we have, then clear the main buffer.
+tor_begin_log() {
+  tor_log_lines >> "${T_LOG_ALL}" 2>/dev/null || true
+  a logcat -b main -c >> "${LOG}" 2>&1 || a logcat -c >> "${LOG}" 2>&1 || log "t: logcat clear failed"
+}
+
+# tor_wait_log <regex> <seconds>: 0 once a BitMellisTor line matches.
+tor_wait_log() {
+  local re="$1" end=$((SECONDS + $2))
+  while [ "${SECONDS}" -lt "${end}" ]; do
+    tor_log_lines | grep -Eq "${re}" && return 0
+    sleep 3
+  done
+  return 1
+}
+
+# tor_open_site_browser_settings: Settings > Site browser page on screen with
+# the Tor switch row visible (scrolls the page up to 3 times).
+tor_open_site_browser_settings() {
+  local b x1 y1 x2 y2 x i
+  open_settings_top || return 1
+  if ! find_node "$(settings_header_q 'Site browser')" > /dev/null; then
+    settings_scroll_list up || true
+    dump_ui_hard > /dev/null || true
+  fi
+  tap_node_fresh "$(settings_header_q 'Site browser')" || return 1
+  sleep 2
+  for i in 0 1 2 3; do
+    dump_ui_hard > /dev/null || true
+    if find_node "${TOR_SWITCH_Q}" > /dev/null && find_node "contains:^Tor: " > /dev/null; then
+      return 0
+    fi
+    [ "${i}" -eq 3 ] && break
+    # Scroll the section page (detail pane on tablets, whole screen on phones).
+    if b="$(node_bounds "id:sliding_pane_detail_container")"; then
+      read -r x1 y1 x2 y2 <<< "${b}"
+    else
+      read -r x1 y1 x2 y2 <<< "0 300 $(ash wm size | tr -d '\r' | grep -Eo '[0-9]+x[0-9]+' | tail -n 1 | tr 'x' ' ')"
+    fi
+    x=$(((x1 + x2) / 2))
+    ash input swipe "${x}" $((y1 + (y2 - y1) * 3 / 4)) "${x}" $((y1 + (y2 - y1) / 4)) 400
+    sleep 1
+  done
+  find_node "${TOR_SWITCH_Q}" > /dev/null
+}
+
+tor_switch_checked() { # judged on the LAST dump
+  find_node "id:switch_widget && checked:true" > /dev/null
+}
+
+# tor_load_url <url>: Site tab, type into the address bar.
+tor_load_url() {
+  go_section Site > /dev/null 2>&1 || true
+  sleep 2
+  dismiss_home_dialog > /dev/null 2>&1 || true
+  tap_node "${ADDRESS_Q}" || return 1
+  sleep 1
+  ash input keycombination 113 29 || true # Ctrl+A
+  ash input keyevent KEYCODE_DEL
+  ash input text "$1"
+  ash input keyevent KEYCODE_ENTER
+  sleep 2
+  return 0
+}
+
+step_t() {
+  T_START=${SECONDS}
+  T_LOG_ALL="${OUT}/tor-log-all.txt"
+  : > "${T_LOG_ALL}"
+  local connected=0 st="" t1ok=0 port=""
+  local labels=("t1) tor switch" "t2) tor connected" "t3) tor check page" "t3) tor indicator" "t3) new identity" "t4) tor off" "t4) libtorrent never tor")
+  if ! ensure_app "t) tor"; then
+    for st in "${labels[@]}"; do record "${st}" FAIL "skipped: app not healthy"; done
+    return 1
+  fi
+
+  # --- t1: switch visible and OFF, turn ON, status shows a % -------------
+  if ! tor_open_site_browser_settings; then
+    shot 11a-tor-setting-off
+    record "t1) tor switch" FAIL "Settings > Site browser: '${TOR_SWITCH_Q#text:}' row not found (texts: $(text_lines | head -n 10 | tr '\n' ';' | cut -c1-180))"
+  else
+    shot 11a-tor-setting-off
+    if tor_switch_checked; then
+      log "t1: Tor switch already ON before the test"
+    fi
+    tor_begin_log
+    tap_node_fresh "${TOR_SWITCH_Q}" || true
+    local pct="" end=$((SECONDS + 30))
+    while [ "${SECONDS}" -lt "${end}" ]; do
+      dump_ui_hard > /dev/null || true
+      pct="$(find_node_text "contains:^Tor: (Starting|Connected)" 2>/dev/null)" || pct=""
+      [ -n "${pct}" ] && break
+      sleep 1
+    done
+    shot 11b-tor-bootstrapping
+    if tor_switch_checked && [ -n "${pct}" ]; then
+      t1ok=1
+      record "t1) tor switch" PASS "switch OFF by default, ON after tap; status '${pct}'"
+    elif tor_switch_checked; then
+      t1ok=1
+      record "t1) tor switch" WARN "switch ON, status row did not show a % within 30s ($(find_node_text 'contains:^Tor: ' 2>/dev/null))"
+    else
+      record "t1) tor switch" FAIL "switch not ON after tap (status: $(find_node_text 'contains:^Tor: ' 2>/dev/null))"
+    fi
+  fi
+
+  # --- t2: bootstrap ------------------------------------------------------
+  if [ "${t1ok}" -eq 1 ]; then
+    local budget="${T_BUDGET}" took
+    [ "$(t_left)" -lt "${budget}" ] && budget="$(t_left)"
+    if tor_wait_log 'state: CONNECTED socks=127\.0\.0\.1:[0-9]+' "${budget}"; then
+      connected=1
+      port="$(tor_log_lines | grep -Eo 'socks=127\.0\.0\.1:[0-9]+' | tail -n 1)"
+    fi
+    took=$((SECONDS - T_START))
+    tor_log_lines > "${OUT}/tor-log-t2.txt"
+    dump_ui_hard > /dev/null || true
+    shot 11c-tor-connected
+    if [ "${connected}" -eq 1 ]; then
+      record "t2) tor connected" PASS "state: CONNECTED ${port} after ~${took}s; status '$(find_node_text 'contains:^Tor: ' 2>/dev/null)'"
+    else
+      record "t2) tor connected" WARN "CI network could not bootstrap Tor within ${budget}s (last: $(grep -Eo 'bootstrap: [0-9]+%|error: .*' "${OUT}/tor-log-t2.txt" | tail -n 1 | cut -c1-120))"
+    fi
+  else
+    record "t2) tor connected" FAIL "skipped: Tor switch not on"
+  fi
+
+  # --- t3: Site tab through Tor -------------------------------------------
+  if [ "${t1ok}" -eq 1 ] && [ "${connected}" -eq 1 ] && [ "$(t_left)" -gt 30 ]; then
+    tor_load_url "${TOR_CHECK_URL}" || log "t3: address bar not found"
+    local how="" w=60 end2
+    [ "$(t_left)" -lt "${w}" ] && w="$(t_left)"
+    end2=$((SECONDS + w))
+    while [ "${SECONDS}" -lt "${end2}" ]; do
+      if ui_has "contains:Congratulations"; then how="'Congratulations' in the page (uiautomator)"; break; fi
+      if tor_log_lines | grep -q 'title: .*Congratulations'; then how="page title 'Congratulations…' (logcat)"; break; fi
+      sleep 3
+    done
+    shot 11d-tor-check-page
+    if [ -n "${how}" ] && tor_log_lines | grep -q 'gecko: proxy=tor'; then
+      record "t3) tor check page" PASS "${TOR_CHECK_URL}: ${how}; gecko: proxy=tor"
+    elif [ -n "${how}" ]; then
+      record "t3) tor check page" PASS "${TOR_CHECK_URL}: ${how} (gecko proxy line not in the current log window)"
+    elif tor_log_lines | grep -q 'gecko: proxy=tor'; then
+      record "t3) tor check page" WARN "gecko: proxy=tor logged but 'Congratulations' not detectable in ${w}s (title: $(tor_log_lines | grep -o 'title: .*' | tail -n 1 | cut -c1-80))"
+    else
+      record "t3) tor check page" WARN "neither 'Congratulations' nor 'gecko: proxy=tor' seen in ${w}s"
+    fi
+  else
+    if [ "${t1ok}" -eq 1 ]; then
+      record "t3) tor check page" WARN "skipped: Tor not connected (CI network)"
+    else
+      record "t3) tor check page" FAIL "skipped: Tor switch not on"
+    fi
+    # Still look at the Site tab: onion + 'Connecting to Tor' instead of pages.
+    go_section Site > /dev/null 2>&1 || true
+    sleep 2
+  fi
+
+  # Toolbar onion (visible whenever the switch is on).
+  dump_ui_hard > /dev/null || true
+  shot 11e-tor-toolbar-indicator
+  if [ "${t1ok}" -ne 1 ]; then
+    record "t3) tor indicator" FAIL "skipped: Tor switch not on"
+  elif find_node "${TOR_ONION_Q}" > /dev/null; then
+    if [ "${connected}" -eq 1 ]; then
+      record "t3) tor indicator" PASS "onion with content-desc 'Tor active' in the Site toolbar"
+    elif find_node "contains:Connecting to Tor || tag:browser_tor_wait" > /dev/null; then
+      record "t3) tor indicator" PASS "onion 'Tor active' shown; page area shows 'Connecting to Tor…' (no direct loads)"
+    else
+      record "t3) tor indicator" PASS "onion 'Tor active' shown (not connected; wait overlay not in the dump)"
+    fi
+  else
+    record "t3) tor indicator" FAIL "content-desc 'Tor active' not in the Site tab dump"
+  fi
+
+  # New identity from the onion menu.
+  if [ "${connected}" -eq 1 ] && [ "$(t_left)" -gt 20 ]; then
+    if tap_node_fresh "${TOR_ONION_Q}" && tap_node "text:New identity"; then
+      if tor_wait_log 'newnym: ok' 10; then
+        record "t3) new identity" PASS "onion menu > New identity -> newnym: ok"
+      else
+        record "t3) new identity" WARN "tapped New identity, no 'newnym: ok' within 10s ($(tor_log_lines | grep -o 'error: newnym.*' | tail -n 1 | cut -c1-100))"
+      fi
+    else
+      ash input keyevent KEYCODE_BACK; sleep 1
+      record "t3) new identity" WARN "onion menu or its 'New identity' item not found"
+    fi
+  else
+    record "t3) new identity" WARN "skipped: Tor not connected"
+  fi
+  tor_log_lines >> "${T_LOG_ALL}" 2>/dev/null || true
+
+  # --- t4: switch OFF -> direct ------------------------------------------
+  local off_details="" off_ok=1
+  if tor_open_site_browser_settings; then
+    if tor_switch_checked; then
+      tor_begin_log
+      tap_node_fresh "${TOR_SWITCH_Q}" || true
+      sleep 2
+      tor_wait_log 'state: OFF' 15 || { off_ok=0; off_details="${off_details}no 'state: OFF'; "; }
+      tor_wait_log 'gecko: proxy=direct' 15 || { off_ok=0; off_details="${off_details}no 'gecko: proxy=direct'; "; }
+      dump_ui_hard > /dev/null || true
+      tor_switch_checked && { off_ok=0; off_details="${off_details}switch still ON; "; }
+    else
+      off_ok=0; off_details="switch was not ON before t4; "
+    fi
+  else
+    off_ok=0; off_details="Settings > Site browser Tor switch not reachable; "
+  fi
+  if tor_load_url "${SITE_URL}"; then
+    if wait_example 30; then
+      off_details="${off_details}${SITE_URL} loaded directly; "
+    else
+      off_ok=0; off_details="${off_details}${SITE_URL} not loaded in 30s; "
+    fi
+  else
+    off_ok=0; off_details="${off_details}address bar not found; "
+  fi
+  dump_ui_hard > /dev/null || true
+  if find_node "${TOR_ONION_Q}" > /dev/null; then
+    off_ok=0; off_details="${off_details}onion 'Tor active' still in the toolbar; "
+  else
+    off_details="${off_details}onion gone; "
+  fi
+  shot 11f-tor-off-page
+  tor_log_lines > "${OUT}/tor-log-t4.txt"
+  if [ "${off_ok}" -eq 1 ]; then
+    record "t4) tor off" PASS "state: OFF + gecko: proxy=direct; ${off_details}"
+  else
+    record "t4) tor off" FAIL "${off_details}"
+  fi
+
+  # libtorrent: the session's proxy guard logs under the same tag on every
+  # Tor state change.
+  cat "${OUT}/tor-log-t2.txt" "${OUT}/tor-log-t4.txt" >> "${T_LOG_ALL}" 2>/dev/null || true
+  if grep -q 'TorGuard: libtorrent direct' "${T_LOG_ALL}" "${OUT}/tor-log-t4.txt" 2>/dev/null; then
+    record "t4) libtorrent never tor" PASS "$(grep -ho 'TorGuard: libtorrent direct.*' "${T_LOG_ALL}" | tail -n 1 | cut -c1-120)"
+  else
+    record "t4) libtorrent never tor" WARN "'TorGuard: libtorrent direct' not in the BitMellisTor log"
+  fi
+  log "t) tor group took $((SECONDS - T_START))s (cap ${T_TOTAL}s)"
+}
+step_t
 
 finish

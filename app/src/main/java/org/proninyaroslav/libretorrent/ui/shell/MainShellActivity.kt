@@ -60,6 +60,8 @@ import androidx.navigation.fragment.NavHostFragment
 import org.proninyaroslav.libretorrent.MainActivity
 import com.mitroshenkov.bitmellis.R
 import org.proninyaroslav.libretorrent.ui.NavBarFragment
+import org.proninyaroslav.libretorrent.ui.settings.SettingsFragment
+import org.proninyaroslav.libretorrent.ui.shell.tor.TorManager
 import org.proninyaroslav.libretorrent.ui.shell.player.MiniPlayerBar
 import org.proninyaroslav.libretorrent.ui.shell.player.PlayerController
 import org.proninyaroslav.libretorrent.ui.shell.player.PlayerOverlay
@@ -151,6 +153,10 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
         if (isFinishing) return
 
         BrowserStore.actionHandler = this
+        // fix17: site-browser Tor starts with the app UI if its switch is on
+        // (idempotent; not from Application.onCreate, so boot / background
+        // process starts never launch Tor).
+        TorManager.init(applicationContext)
         SiteProfiles.ensureLoaded(applicationContext)
         if (shortcutProfile != null && SiteProfiles.find(shortcutProfile) != null &&
             SiteProfiles.activeId != shortcutProfile
@@ -372,6 +378,15 @@ class MainShellActivity : MainActivity(), BrowserActionHandler {
     }
 
     private fun currentTab(): ShellTab = tabState?.value ?: ShellTab.SITE
+
+    /** fix17: Site tab Tor menu -> Settings > Site browser (Downloads section). */
+    fun openTorSettings() {
+        sitesOpen.value = false
+        tabState?.value = ShellTab.DOWNLOADS
+        updateSectionVisibility()
+        SettingsFragment.requestOpen(getString(R.string.pref_key_site_browser_settings))
+        findCurrentNavBarFragment()?.navigateTo(R.id.settings_nav)
+    }
 
     private fun selectShellTab(tab: ShellTab) {
         // Re-selecting Downloads while Settings / RSS / torrent details (the

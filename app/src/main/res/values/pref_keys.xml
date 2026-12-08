@@ -167,6 +167,10 @@
     <string name="pref_key_site_home_page" translatable="false">pref_key_site_home_page</string>
     <string name="pref_key_site_ublock" translatable="false">pref_key_site_ublock</string>
     <string name="pref_key_site_clear_data" translatable="false">pref_key_site_clear_data</string>
+    <string name="pref_key_site_tor_enabled" translatable="false">pref_key_site_tor_enabled</string>
+    <string name="pref_key_site_tor_status" translatable="false">pref_key_site_tor_status</string>
+    <string name="pref_key_site_tor_new_identity" translatable="false">pref_key_site_tor_new_identity</string>
+    <string name="pref_key_site_tor_bridges" translatable="false">pref_key_site_tor_bridges</string>
     <string name="pref_key_adv_storage" translatable="false">pref_key_adv_storage</string>
     <string name="pref_key_adv_connection" translatable="false">pref_key_adv_connection</string>
     <string name="pref_key_adv_limits" translatable="false">pref_key_adv_limits</string>

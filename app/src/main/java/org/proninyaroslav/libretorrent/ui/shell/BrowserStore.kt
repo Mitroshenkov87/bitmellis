@@ -23,12 +23,15 @@ import androidx.compose.runtime.setValue
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebResponse
 import com.mitroshenkov.bitmellis.R
 import org.proninyaroslav.libretorrent.ui.shell.sites.SiteProfiles
+import org.proninyaroslav.libretorrent.ui.shell.tor.GeckoTorProxy
+import org.proninyaroslav.libretorrent.ui.shell.tor.TorManager
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
@@ -53,6 +56,8 @@ class BrowserTab(val session: GeckoSession) {
     var loading by mutableStateOf(false)
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
+    /** Web load refused while Tor is on but not connected; loaded once routing is ready. */
+    var pendingUri: String? = null
 }
 
 /**
@@ -125,9 +130,52 @@ object BrowserStore {
 
     private fun runtime(context: Context): GeckoRuntime {
         return runtime ?: synchronized(this) {
-            runtime ?: GeckoRuntime.create(context.applicationContext).also {
+            runtime ?: createRuntime(context.applicationContext).also {
                 runtime = it
                 installUBlockOrigin(it)
+                // fix17: built-in Tor routing extension (site browser only).
+                GeckoTorProxy.install(it)
+            }
+        }
+    }
+
+    /**
+     * fix17: static Gecko prefs via GeckoView's config file (read at runtime
+     * creation, also in release builds when the path is set explicitly):
+     * a proxy that fails (Tor not ready) must never fall back to a direct
+     * connection, DNS goes through SOCKS, WebRTC ICE stays behind a proxy.
+     * Harmless while Tor is off (no proxy configured by the app).
+     */
+    private fun createRuntime(context: Context): GeckoRuntime {
+        val builder = GeckoRuntimeSettings.Builder()
+        try {
+            val config = File(context.filesDir, "geckoview-config.yaml")
+            config.writeText(
+                "prefs:\n" +
+                        "  network.proxy.failover_direct: false\n" +
+                        "  network.proxy.socks_remote_dns: true\n" +
+                        "  media.peerconnection.ice.proxy_only_if_behind_proxy: true\n"
+            )
+            builder.configFilePath(config.absolutePath)
+        } catch (e: Exception) {
+            Log.e(TAG, "gecko config not written", e)
+        }
+        return GeckoRuntime.create(context, builder.build())
+    }
+
+    /**
+     * fix17: Tor routing became ready (or Tor was switched off): run the
+     * loads refused while waiting; with [reloadLoaded] also reload pages that
+     * were loaded before Tor was switched on, so they come through Tor.
+     */
+    fun onTorRoutingReady(reloadLoaded: Boolean) {
+        for (tab in tabs) {
+            val pending = tab.pendingUri
+            if (pending != null) {
+                tab.pendingUri = null
+                tab.session.loadUri(pending)
+            } else if (reloadLoaded && (tab.url.startsWith("http://") || tab.url.startsWith("https://"))) {
+                tab.session.reload()
             }
         }
     }
@@ -216,6 +264,13 @@ object BrowserStore {
                         actionHandler?.onMagnetLink(Uri.parse(uri))
                         GeckoResult.fromValue(AllowOrDeny.DENY)
                     }
+                    // fix17: Tor on but routing not ready -> never load directly.
+                    (uri.startsWith("http://") || uri.startsWith("https://")) &&
+                            !GeckoTorProxy.canLoad -> {
+                        tab.pendingUri = uri
+                        Log.i(TorManager.TAG, "gecko: load held until Tor is connected")
+                        GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
                     uri.startsWith("http://") ||
                             uri.startsWith("https://") ||
                             // Built-in start page and other bundled assets.
@@ -250,6 +305,9 @@ object BrowserStore {
         session.setContentDelegate(object : GeckoSession.ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 tab.title = title.orEmpty()
+                if (TorManager.wantsTor() && tab.url.startsWith("http")) {
+                    Log.i(TorManager.TAG, "title: ${tab.title.take(120)}")
+                }
             }
 
             override fun onExternalResponse(session: GeckoSession, response: WebResponse) {

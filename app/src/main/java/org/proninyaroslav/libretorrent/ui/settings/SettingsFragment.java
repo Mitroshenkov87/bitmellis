@@ -40,6 +40,50 @@ import com.mitroshenkov.bitmellis.databinding.FragmentSettingsHeaderBinding;
 public class SettingsFragment extends AbstractListDetailFragment {
     private AppCompatActivity activity;
 
+    /*
+     * BitMellis (fix17): a section to open once Settings is shown (the Site
+     * tab's Tor menu opens Settings > Site browser). Main thread only.
+     */
+    @Nullable
+    private static String pendingOpenKey;
+    @Nullable
+    private static java.lang.ref.WeakReference<SettingsFragment> resumed;
+
+    public static void requestOpen(@NonNull String key) {
+        var live = resumed != null ? resumed.get() : null;
+        if (live != null && live.isAdded()) {
+            live.openPreference(key);
+        } else {
+            pendingOpenKey = key;
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        resumed = new java.lang.ref.WeakReference<>(this);
+        var key = pendingOpenKey;
+        if (key != null) {
+            pendingOpenKey = null;
+            var view = getView();
+            if (view != null) {
+                view.post(() -> {
+                    if (isAdded()) {
+                        openPreference(key);
+                    }
+                });
+            }
+        }
+    }
+
+    @Override
+    public void onPause() {
+        if (resumed != null && resumed.get() == this) {
+            resumed = null;
+        }
+        super.onPause();
+    }
+
     @Override
     public void onAttach(@NonNull Context context) {
         super.onAttach(context);

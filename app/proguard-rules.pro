@@ -32,3 +32,10 @@
 -keep class com.sun.jna.** { *; }
 -keepclassmembers class * extends com.sun.jna.** { public *; }
 -dontwarn java.awt.**
+
+# BitMellis fix17: tor-android ships no consumer rules; TorService's native
+# methods are bound by JNI symbol names (org.torproject.jni.TorService.*) and
+# jtorctl (net.freehaven.tor.control) is kept whole alongside it.
+-keep class org.torproject.jni.** { *; }
+-keep class net.freehaven.tor.control.** { *; }
+# IPtProxy (gomobile) ships its own -keep go.** / IPtProxy.** rules.

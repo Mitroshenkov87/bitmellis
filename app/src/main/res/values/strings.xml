@@ -769,6 +769,36 @@
     <string name="pref_site_clear_data_confirm">Clear</string>
     <string name="pref_site_clear_data_done">Browsing data cleared</string>
     <string name="pref_site_clear_data_failed">Could not clear browsing data</string>
+    <!-- fix17: built-in Tor for the site browser only -->
+    <string name="pref_site_tor_category">Tor</string>
+    <string name="pref_site_tor_title">Open sites through Tor</string>
+    <string name="pref_site_tor_summary">Only the site browser uses Tor. Torrents never do.</string>
+    <string name="pref_site_tor_status_title">Status</string>
+    <string name="tor_status_off">Tor: Off</string>
+    <string name="tor_status_starting">Tor: Starting… %1$d%%</string>
+    <string name="tor_status_connected">Tor: Connected</string>
+    <string name="tor_status_error">Tor: Error: %1$s</string>
+    <string name="tor_new_identity">New identity</string>
+    <string name="tor_new_identity_summary">New Tor circuits for new connections</string>
+    <string name="tor_new_identity_done">New Tor identity</string>
+    <string name="tor_new_identity_failed">Could not get a new Tor identity</string>
+    <string name="tor_bridges_title">Bridges</string>
+    <string name="tor_bridges_none">None</string>
+    <string name="tor_bridges_obfs4">obfs4 (built-in)</string>
+    <string name="tor_bridges_snowflake">Snowflake</string>
+    <string name="tor_bridges_custom">Custom bridge lines</string>
+    <string name="tor_bridges_restart_note">Changing bridges restarts Tor.</string>
+    <string name="tor_custom_bridges_msg">One bridge per line (obfs4, snowflake, webtunnel, meek_lite or plain relay address). A leading "Bridge" is optional.</string>
+    <string name="tor_custom_bridges_error">Enter at least one valid bridge line</string>
+    <string name="tor_error_abi">Tor not available on this device ABI</string>
+    <string name="tor_error_bridges">Bridges: %1$s</string>
+    <string name="tor_active">Tor active</string>
+    <string name="tor_settings">Tor settings</string>
+    <string name="tor_connecting">Connecting to Tor… %1$d%%</string>
+    <string name="tor_connecting_note">Tor is on: sites load only through Tor.</string>
+    <string name="tor_waiting_browser">Routing the browser through Tor…</string>
+    <string name="tor_error_overlay">Tor error: %1$s</string>
+    <string name="tor_turn_off">Turn Tor off</string>
 
     <string name="settings_adv_engine_category">Engine</string>
     <string name="settings_adv_app_category">App</string>
