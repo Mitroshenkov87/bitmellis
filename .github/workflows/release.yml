@@ -45,7 +45,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${SIGNED}" != "true" ]; then
-            echo "::warning::No release keystore configured; this release APK is signed with the debug key."
+            echo "::error::No release keystore configured; refusing to publish a debug-signed release APK."
+            exit 1
           fi
           mkdir -p dist
           out="dist/BitMellis-${TAG}-${ABI}.apk"
